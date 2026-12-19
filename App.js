@@ -357,6 +357,19 @@ function Kunden() {
   );
 }
 
+function Datenschutz() {
+  return (
+    <Card>
+      <Text style={s.title}>Datenschutz</Text>
+      <Text style={s.small}>Wenn du ein Konto anlegst, speichern wir deinen Namen, deine E-Mail-Adresse, dein Tagesziel und deine Essens-Einträge. Die Daten liegen bei unserem Dienstleister Supabase auf Servern in Zürich.</Text>
+      <Text style={[s.small, { marginTop: 8 }]}>Sehen können sie nur du und Andy Brandenberger als dein Trainer. Wir geben sie nicht weiter und nutzen sie nicht für Werbung. Deine Einträge kannst du jederzeit selbst löschen.</Text>
+      <Text style={[s.small, { marginTop: 8 }]}>Für die Löschung deines Kontos oder eine Auskunft schreib an info@prime-athlete.ch. Verantwortlich: Andreas Brandenberger, Prime Athlete Performance.</Text>
+      <View style={{ height: 12 }} />
+      <Btn testID="datenschutz-link" small ghost icon="document-text" label="Datenschutzerklärung" onPress={() => Linking.openURL("https://paperformance.ch/policies/privacy-policy")} />
+    </Card>
+  );
+}
+
 function Konto({ session, profile }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState(""), [mail, setMail] = useState(""), [pw, setPw] = useState("");
@@ -391,6 +404,7 @@ function Konto({ session, profile }) {
         <Btn testID="logout-btn" ghost icon="log-out" label="Abmelden" onPress={() => supabase.auth.signOut()} />
       </Card>
       {profile && profile.role === "trainer" ? <Kunden /> : null}
+      <Datenschutz />
     </>
   );
   return (
@@ -419,6 +433,7 @@ function Konto({ session, profile }) {
         <View style={{ height: 12 }} />
         <Btn testID="konto-whatsapp" ghost icon="logo-whatsapp" label="Per WhatsApp schreiben" onPress={() => Linking.openURL(WA)} />
       </Card>
+      <Datenschutz />
     </>
   );
 }

@@ -7,15 +7,24 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ch.paperformance.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
     },
     "splash": {
       "image": "./assets/splash-icon.png",
       "backgroundColor": "#000000",
       "resizeMode": "contain"
+    },
+    "owner": "andybrandys-team",
+    "extra": {
+      "eas": {
+        "projectId": "9988f287-367b-47fc-9a45-667383c71488"
+      }
     }
   }
 }

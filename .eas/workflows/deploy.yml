@@ -1,0 +1,9 @@
+name: Deploy web
+
+jobs:
+  deploy:
+    type: deploy
+    name: Deploy web app
+    environment: production
+    params:
+      prod: true
