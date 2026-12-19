@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, ImageBackground } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { supabase } from "./supabase";
@@ -66,7 +66,11 @@ function Start({ go }) {
   if (g) return <Gruppe g={g} back={() => setGid(null)} />;
   return (
     <>
-      <ImageBackground source={require("./assets/athlete.jpg")} style={s.heroBox} imageStyle={s.heroImg} resizeMode="cover" accessibilityLabel="Andy beim Training mit Kurzhantel">
+      <View style={s.heroBox}>
+        <Image source={require("./assets/athlete.jpg")} style={s.heroImg} resizeMode="cover" accessibilityLabel="Andy beim Training mit Kurzhantel" />
+        <View style={s.heroFade}>
+          {[0.06, 0.14, 0.24, 0.34, 0.44, 0.54, 0.62, 0.68].map((o, i) => <View key={i} style={{ height: 9, backgroundColor: "rgba(10,11,9," + o + ")" }} />)}
+        </View>
         <View style={s.heroShade}>
           <Text style={s.kicker}>KEINE AUSREDEN. NUR ERGEBNISSE.</Text>
           <Text style={s.hero}>DEIN TRAINING.{"\n"}<Text style={{ color: C.lime }}>DEIN ZIEL.</Text></Text>
@@ -76,7 +80,7 @@ function Start({ go }) {
           <View style={{ height: 10 }} />
           <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
         </View>
-      </ImageBackground>
+      </View>
 
       <H2 a="FÜR" b="WEN?" />
       <View style={s.grid}>
@@ -454,6 +458,7 @@ export default function App() {
   }, []);
   useEffect(() => { loadProfile(); }, [uid]);
   return (
+    <View style={s.page}>
     <View style={s.root}>
       <StatusBar style="light" />
       <View style={s.header}>
@@ -483,16 +488,19 @@ export default function App() {
         ))}
       </View>
     </View>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg },
+  page: { flex: 1, backgroundColor: "#000", alignItems: "center" },
+  root: { flex: 1, width: "100%", maxWidth: 560, backgroundColor: C.bg },
   header: { paddingTop: 58, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: "#000" },
   logo: { width: 190, height: 74 },
-  heroBox: { minHeight: 470, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden" },
-  heroImg: { borderRadius: 16 },
-  heroShade: { padding: 16, paddingTop: 22, backgroundColor: "rgba(10,11,9,0.72)" },
+  heroBox: { minHeight: 520, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden", backgroundColor: "#000" },
+  heroImg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
+  heroFade: {},
+  heroShade: { padding: 16, paddingTop: 8, backgroundColor: "rgba(10,11,9,0.72)" },
   flyer: { width: "100%", aspectRatio: 900 / 1122 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   tile: { width: "48.5%", backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10, minHeight: 96, justifyContent: "space-between" },
