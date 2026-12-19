@@ -501,7 +501,7 @@ const s = StyleSheet.create({
   heroImg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   heroFade: {},
   heroShade: { padding: 16, paddingTop: 8, backgroundColor: "rgba(10,11,9,0.72)" },
-  flyer: { width: "100%", aspectRatio: 900 / 1122 },
+  flyer: { width: "100%", height: "auto", aspectRatio: 900 / 1122 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   tile: { width: "48.5%", backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10, minHeight: 96, justifyContent: "space-between" },
   tileText: { color: C.ink, fontSize: 16, fontWeight: "700", marginTop: 10 },
