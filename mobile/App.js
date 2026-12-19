@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,7 +8,7 @@ import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const WA = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für dein Online-Training.");
 const SHOP = "https://www.prime-athlete.ch";
-const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["konto", "Konto", "person"]];
+const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["essen", "Essen", "restaurant"], ["konto", "Konto", "person"]];
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 function nextWednesdays(n) {
@@ -171,6 +172,100 @@ function Plaene() {
   );
 }
 
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n >= 0 ? n : 0; };
+const EMPTY = { name: "", kcal: "", p: "", c: "", f: "" };
+
+function Essen() {
+  const [day, setDay] = useState(() => new Date());
+  const [items, setItems] = useState([]);
+  const [goal, setGoal] = useState("");
+  const [f, setF] = useState(EMPTY);
+  const [err, setErr] = useState("");
+  const key = "food:" + dayKey(day);
+  useEffect(() => {
+    let on = true; setItems([]);
+    AsyncStorage.getItem(key).then(v => { if (!on) return; try { setItems(v ? JSON.parse(v) : []); } catch (e) { setItems([]); } }).catch(() => {});
+    return () => { on = false; };
+  }, [key]);
+  useEffect(() => { AsyncStorage.getItem("foodGoal").then(v => { if (v) setGoal(v); }).catch(() => {}); }, []);
+  const save = list => { setItems(list); AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => setErr("Speichern hat nicht geklappt.")); };
+  const saveGoal = v => { const t = v.replace(/[^0-9]/g, ""); setGoal(t); AsyncStorage.setItem("foodGoal", t).catch(() => {}); };
+  const add = () => {
+    if (!f.name.trim()) return setErr("Bitte gib ein, was du gegessen hast.");
+    if (!(num(f.kcal) > 0)) return setErr("Bitte gib die Kalorien als Zahl ein.");
+    setErr("");
+    save([...items, { id: Date.now().toString(36), name: f.name.trim(), kcal: num(f.kcal), p: num(f.p), c: num(f.c), f: num(f.f) }]);
+    setF(EMPTY);
+  };
+  const sum = k => Math.round(items.reduce((t, x) => t + (x[k] || 0), 0));
+  const g = num(goal), total = sum("kcal"), pct = g > 0 ? Math.min(1, total / g) : 0;
+  const shift = n => { const d = new Date(day); d.setDate(d.getDate() + n); setDay(d); };
+  const isToday = dayKey(day) === dayKey(new Date());
+  const field = (k, label, ph, kb) => (
+    <View style={{ flex: 1 }}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput testID={"essen-" + k} style={s.input} value={f[k]} onChangeText={v => setF({ ...f, [k]: v })} placeholder={ph} placeholderTextColor={C.mute} keyboardType={kb || "default"} />
+    </View>
+  );
+  return (
+    <>
+      <H2 a="DEIN" b="ESSEN" />
+      <View style={s.dayRow}>
+        <Pressable testID="essen-zurueck" accessibilityRole="button" accessibilityLabel="Vorheriger Tag" onPress={() => shift(-1)} style={s.dayBtn}><Ionicons name="chevron-back" size={22} color={C.lime} /></Pressable>
+        <Text testID="essen-tag" style={s.dayText}>{isToday ? "Heute" : fmt(day)}</Text>
+        <Pressable testID="essen-vor" accessibilityRole="button" accessibilityLabel="Nächster Tag" disabled={isToday} onPress={() => shift(1)} style={[s.dayBtn, isToday && { opacity: 0.3 }]}><Ionicons name="chevron-forward" size={22} color={C.lime} /></Pressable>
+      </View>
+      <Card>
+        <View style={[s.row, { alignItems: "flex-end" }]}>
+          <Text testID="essen-summe" style={s.kcalBig}>{total}</Text>
+          <Text style={[s.small, { marginLeft: 8, marginBottom: 8 }]}>{g > 0 ? "von " + g + " kcal" : "kcal"}</Text>
+        </View>
+        {g > 0 ? <View style={s.bar}><View style={[s.barFill, { width: (pct * 100) + "%" }, total > g && { backgroundColor: "#ffc533" }]} /></View> : null}
+        <View style={[s.row, { marginTop: 12 }]}>
+          {[["p", "Eiweiss"], ["c", "Kohlenhydrate"], ["f", "Fett"]].map(([k, l]) => (
+            <View key={k} style={{ flex: 1 }}>
+              <Text style={s.macro}>{sum(k)} g</Text>
+              <Text style={s.small}>{l}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={s.label}>Tagesziel in kcal</Text>
+        <TextInput testID="essen-ziel" style={s.input} value={goal} onChangeText={saveGoal} keyboardType="number-pad" placeholder="Mit Andy besprechen" placeholderTextColor={C.mute} />
+      </Card>
+      <Card>
+        <Text style={s.title}>Eintrag hinzufügen</Text>
+        {field("name", "Was hast du gegessen?", "z. B. Haferflocken mit Beeren")}
+        <View style={[s.row, { alignItems: "flex-start" }]}>
+          {field("kcal", "kcal", "350", "decimal-pad")}
+          <View style={{ width: 8 }} />
+          {field("p", "Eiweiss g", "0", "decimal-pad")}
+        </View>
+        <View style={[s.row, { alignItems: "flex-start" }]}>
+          {field("c", "Kohlenhydr. g", "0", "decimal-pad")}
+          <View style={{ width: 8 }} />
+          {field("f", "Fett g", "0", "decimal-pad")}
+        </View>
+        {err ? <Text testID="essen-fehler" style={[s.small, { color: "#ff5a4d", marginTop: 10 }]}>{err}</Text> : null}
+        <View style={{ height: 14 }} />
+        <Btn testID="essen-speichern" icon="add-circle" label="Hinzufügen" onPress={add} />
+      </Card>
+      {items.length === 0 ? <Text style={[s.small, { marginBottom: 12 }]}>Für diesen Tag ist noch nichts eingetragen.</Text> : items.map(x => (
+        <Card key={x.id} style={s.row}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={s.title}>{x.name}</Text>
+            <Text style={s.small}>{Math.round(x.kcal)} kcal · E {Math.round(x.p)} g · K {Math.round(x.c)} g · F {Math.round(x.f)} g</Text>
+          </View>
+          <Pressable testID={"essen-loeschen-" + x.id} accessibilityRole="button" accessibilityLabel={"Eintrag " + x.name + " löschen"} onPress={() => save(items.filter(y => y.id !== x.id))} style={s.dayBtn}>
+            <Ionicons name="trash" size={20} color={C.mute} />
+          </Pressable>
+        </Card>
+      ))}
+      <Text style={s.small}>Die Einträge sind auf diesem Gerät gespeichert. Die Werte trägst du selbst ein, sie ersetzen keine Ernährungsberatung.</Text>
+    </>
+  );
+}
+
 function Konto() {
   const [mail, setMail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState("");
   return (
@@ -205,10 +300,11 @@ export default function App() {
         <Image source={require("./assets/logo.jpg")} style={s.logo} resizeMode="contain" accessibilityLabel="Prime Athlete Performance" />
         <View style={s.headerBar} />
       </View>
-      <ScrollView key={tab} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView key={tab} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {tab === "start" && <Start go={setTab} />}
         {tab === "artikel" && <Artikel />}
         {tab === "plaene" && <Plaene />}
+        {tab === "essen" && <Essen />}
         {tab === "konto" && <Konto />}
       </ScrollView>
       <View style={s.more}>
@@ -242,6 +338,13 @@ const s = StyleSheet.create({
   tile: { width: "48.5%", backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10, minHeight: 96, justifyContent: "space-between" },
   tileText: { color: C.ink, fontSize: 16, fontWeight: "700", marginTop: 10 },
   point: { flexDirection: "row", paddingVertical: 6 },
+  dayRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  dayBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: C.line },
+  dayText: { color: C.ink, fontSize: 18, fontWeight: "700" },
+  kcalBig: { color: C.lime, fontSize: 52, lineHeight: 56, fontWeight: "900", fontStyle: "italic" },
+  bar: { height: 10, borderRadius: 5, backgroundColor: C.line, overflow: "hidden", marginTop: 8 },
+  barFill: { height: 10, backgroundColor: C.lime },
+  macro: { color: C.ink, fontSize: 18, fontWeight: "700" },
   more: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card },
   moreText: { flex: 1, color: C.ink, fontSize: 15, fontWeight: "700" },
   btnSmall: { paddingVertical: 9, paddingHorizontal: 14 },
