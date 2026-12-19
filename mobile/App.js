@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, ImageBackground } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS } from "./data";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const WA = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für dein Online-Training.");
 const SHOP = "https://www.prime-athlete.ch";
-const TABS = [["start", "Start"], ["artikel", "Artikel"], ["plaene", "Pläne"], ["konto", "Konto"]];
+const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["konto", "Konto", "person"]];
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 function nextWednesdays(n) {
@@ -17,11 +18,12 @@ function nextWednesdays(n) {
 const fmt = d => `${DAYS[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`;
 const fmtIso = s => { const [y, m, d] = s.split("-"); return `${+d}.${+m}.${y}`; };
 
-function Btn({ label, onPress, ghost, testID }) {
+function Btn({ label, onPress, ghost, testID, icon, small }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [s.btn, ghost && s.btnGhost, pressed && { opacity: 0.7 }]}>
-      <Text style={[s.btnText, ghost && { color: C.ink }]}>{label}</Text>
+      style={({ pressed }) => [s.btn, ghost && s.btnGhost, small && s.btnSmall, pressed && { opacity: 0.7 }]}>
+      {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={ghost ? C.lime : C.on} style={{ marginRight: 8 }} /> : null}
+      <Text style={[s.btnText, small && { fontSize: 14 }, ghost && { color: C.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -37,15 +39,17 @@ function Start({ go }) {
   const weds = nextWednesdays(2);
   return (
     <>
-      <Card style={{ borderColor: C.lime }}>
-        <Text style={s.kicker}>KEINE AUSREDEN. NUR ERGEBNISSE.</Text>
-        <Text style={s.hero}>DEIN TRAINING.{"\n"}<Text style={{ color: C.lime }}>DEIN ZIEL.</Text></Text>
-        <Text style={s.p}>Online Personal Training, Ernährungsberatung und Live-Trainings mit Andy Brandenberger.</Text>
-        <View style={{ height: 14 }} />
-        <Btn testID="cta-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(WA)} />
-        <View style={{ height: 10 }} />
-        <Btn testID="cta-plaene" ghost label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
-      </Card>
+      <ImageBackground source={require("./assets/athlete.jpg")} style={s.heroBox} imageStyle={s.heroImg} resizeMode="cover" accessibilityLabel="Andy beim Training mit Kurzhantel">
+        <View style={s.heroShade}>
+          <Text style={s.kicker}>KEINE AUSREDEN. NUR ERGEBNISSE.</Text>
+          <Text style={s.hero}>DEIN TRAINING.{"\n"}<Text style={{ color: C.lime }}>DEIN ZIEL.</Text></Text>
+          <Text style={s.p}>Online Personal Training, Ernährungsberatung und Live-Trainings mit Andy Brandenberger.</Text>
+          <View style={{ height: 14 }} />
+          <Btn testID="cta-whatsapp" icon="logo-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(WA)} />
+          <View style={{ height: 10 }} />
+          <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
+        </View>
+      </ImageBackground>
 
       <H2 a="ONLINE" b="ANGEBOT" />
       {OFFERS.map(o => (
@@ -71,7 +75,12 @@ function Start({ go }) {
       <Card>
         <Text style={s.p}>Protein, Kreatin und Zubehör findest du im Shop von PRIME ATHLETE.</Text>
         <View style={{ height: 12 }} />
-        <Btn testID="cta-shop" ghost label="Zum Shop" onPress={() => Linking.openURL(SHOP)} />
+        <Btn testID="cta-shop" ghost icon="cart" label="Zum Shop" onPress={() => Linking.openURL(SHOP)} />
+      </Card>
+
+      <H2 a="DEIN" b="TRAINER" />
+      <Card style={{ padding: 0, overflow: "hidden" }}>
+        <Image source={require("./assets/flyer.jpg")} style={s.flyer} resizeMode="cover" accessibilityLabel="Flyer von Prime Athlete Performance" />
       </Card>
     </>
   );
@@ -157,8 +166,7 @@ export default function App() {
     <View style={s.root}>
       <StatusBar style="light" />
       <View style={s.header}>
-        <Text style={s.brand}>PRIME <Text style={{ color: C.lime }}>ATHLETE</Text></Text>
-        <Text style={s.brandSub}>PERFORMANCE</Text>
+        <Image source={require("./assets/logo.jpg")} style={s.logo} resizeMode="contain" accessibilityLabel="Prime Athlete Performance" />
         <View style={s.headerBar} />
       </View>
       <ScrollView key={tab} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
@@ -167,10 +175,17 @@ export default function App() {
         {tab === "plaene" && <Plaene />}
         {tab === "konto" && <Konto />}
       </ScrollView>
+      <View style={s.more}>
+        <Text style={s.moreText}>Mehr nutzen?</Text>
+        <Btn testID="more-whatsapp" small icon="logo-whatsapp" label="WhatsApp" onPress={() => Linking.openURL(WA)} />
+        <View style={{ width: 8 }} />
+        <Btn testID="more-shop" small ghost icon="cart" label="Shop" onPress={() => Linking.openURL(SHOP)} />
+      </View>
       <View style={s.nav}>
-        {TABS.map(([id, label]) => (
+        {TABS.map(([id, label, icon]) => (
           <Pressable key={id} testID={"tab-" + id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={s.navItem}>
             <View style={[s.navMark, tab === id && { backgroundColor: C.lime }]} />
+            <Ionicons name={tab === id ? icon : icon + "-outline"} size={24} color={tab === id ? C.lime : C.mute} />
             <Text style={[s.navText, tab === id && { color: C.lime, fontWeight: "700" }]}>{label}</Text>
           </Pressable>
         ))}
@@ -181,7 +196,15 @@ export default function App() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  header: { paddingTop: 62, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: C.bg },
+  header: { paddingTop: 58, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: "#000" },
+  logo: { width: 190, height: 74 },
+  heroBox: { minHeight: 470, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden" },
+  heroImg: { borderRadius: 16 },
+  heroShade: { padding: 16, paddingTop: 22, backgroundColor: "rgba(10,11,9,0.72)" },
+  flyer: { width: "100%", aspectRatio: 900 / 1122 },
+  more: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card },
+  moreText: { flex: 1, color: C.ink, fontSize: 15, fontWeight: "700" },
+  btnSmall: { paddingVertical: 9, paddingHorizontal: 14 },
   brand: { color: C.ink, fontSize: 26, fontWeight: "900", fontStyle: "italic", letterSpacing: 0.5 },
   brandSub: { color: C.mute, fontSize: 12, letterSpacing: 6, marginTop: 2 },
   headerBar: { height: 3, width: 140, backgroundColor: C.lime, marginTop: 10, transform: [{ skewX: "-28deg" }] },
@@ -199,11 +222,11 @@ const s = StyleSheet.create({
   planRow: { flexDirection: "row", paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line },
   label: { color: C.mute, fontSize: 14, marginTop: 14, marginBottom: 6 },
   input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, backgroundColor: C.bg, color: C.ink, fontSize: 16, paddingHorizontal: 12, paddingVertical: 12 },
-  btn: { backgroundColor: C.lime, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center" },
+  btn: { backgroundColor: C.lime, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", flexDirection: "row" },
   btnGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: C.lime },
   btnText: { color: C.on, fontSize: 16, fontWeight: "800", fontStyle: "italic", textTransform: "uppercase", letterSpacing: 0.5 },
   nav: { flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg, paddingBottom: 26 },
-  navItem: { flex: 1, alignItems: "center", paddingTop: 0, paddingBottom: 10 },
-  navMark: { height: 4, width: 34, backgroundColor: "transparent", marginBottom: 10, transform: [{ skewX: "-28deg" }] },
-  navText: { color: C.mute, fontSize: 14 },
+  navItem: { flex: 1, alignItems: "center", paddingTop: 0, paddingBottom: 8 },
+  navMark: { height: 4, width: 34, backgroundColor: "transparent", marginBottom: 8, transform: [{ skewX: "-28deg" }] },
+  navText: { color: C.mute, fontSize: 12, marginTop: 3 },
 });
