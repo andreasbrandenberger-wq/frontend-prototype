@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
+import { supabase } from "./supabase";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const WA = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für dein Online-Training.");
@@ -176,32 +177,65 @@ const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "
 const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n >= 0 ? n : 0; };
 const EMPTY = { name: "", kcal: "", p: "", c: "", f: "" };
 
-function Essen() {
+function Essen({ session, profile, reloadProfile }) {
+  const uid = session ? session.user.id : null;
   const [day, setDay] = useState(() => new Date());
   const [items, setItems] = useState([]);
   const [goal, setGoal] = useState("");
   const [f, setF] = useState(EMPTY);
   const [err, setErr] = useState("");
-  const key = "food:" + dayKey(day);
+  const [busy, setBusy] = useState(false);
+  const dk = dayKey(day);
+  const key = "food:" + dk;
+  const fromRow = r => ({ id: r.id, name: r.name, kcal: Number(r.kcal), p: Number(r.protein), c: Number(r.carbs), f: Number(r.fat) });
   useEffect(() => {
-    let on = true; setItems([]);
-    AsyncStorage.getItem(key).then(v => { if (!on) return; try { setItems(v ? JSON.parse(v) : []); } catch (e) { setItems([]); } }).catch(() => {});
+    let on = true; setItems([]); setErr("");
+    if (uid) {
+      supabase.from("food_entries").select("id,name,kcal,protein,carbs,fat").eq("user_id", uid).eq("day", dk).order("created_at")
+        .then(({ data, error }) => { if (!on) return; if (error) setErr("Die Einträge konnten nicht geladen werden."); else setItems((data || []).map(fromRow)); });
+    } else {
+      AsyncStorage.getItem(key).then(v => { if (!on) return; try { setItems(v ? JSON.parse(v) : []); } catch (e) { setItems([]); } }).catch(() => {});
+    }
     return () => { on = false; };
-  }, [key]);
-  useEffect(() => { AsyncStorage.getItem("foodGoal").then(v => { if (v) setGoal(v); }).catch(() => {}); }, []);
-  const save = list => { setItems(list); AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => setErr("Speichern hat nicht geklappt.")); };
-  const saveGoal = v => { const t = v.replace(/[^0-9]/g, ""); setGoal(t); AsyncStorage.setItem("foodGoal", t).catch(() => {}); };
-  const add = () => {
+  }, [key, uid]);
+  useEffect(() => {
+    if (uid) { setGoal(profile && profile.kcal_goal ? String(profile.kcal_goal) : ""); return; }
+    AsyncStorage.getItem("foodGoal").then(v => setGoal(v || "")).catch(() => {});
+  }, [uid, profile && profile.kcal_goal]);
+  const saveLocal = list => { setItems(list); AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => setErr("Speichern hat nicht geklappt.")); };
+  const changeGoal = v => { const t = v.replace(/[^0-9]/g, "").slice(0, 5); setGoal(t); if (!uid) AsyncStorage.setItem("foodGoal", t).catch(() => {}); };
+  const storeGoal = () => {
+    if (!uid) return;
+    supabase.from("profiles").update({ kcal_goal: goal ? Math.min(10000, parseInt(goal, 10)) : null }).eq("id", uid)
+      .then(({ error }) => { if (error) setErr("Das Tagesziel konnte nicht gespeichert werden."); else reloadProfile(); });
+  };
+  const add = async () => {
     if (!f.name.trim()) return setErr("Bitte gib ein, was du gegessen hast.");
     if (!(num(f.kcal) > 0)) return setErr("Bitte gib die Kalorien als Zahl ein.");
     setErr("");
-    save([...items, { id: Date.now().toString(36), name: f.name.trim(), kcal: num(f.kcal), p: num(f.p), c: num(f.c), f: num(f.f) }]);
+    const e = { name: f.name.trim().slice(0, 120), kcal: num(f.kcal), p: num(f.p), c: num(f.c), f: num(f.f) };
+    if (uid) {
+      setBusy(true);
+      const { data, error } = await supabase.from("food_entries").insert({ day: dk, name: e.name, kcal: e.kcal, protein: e.p, carbs: e.c, fat: e.f }).select("id,name,kcal,protein,carbs,fat").single();
+      setBusy(false);
+      if (error) return setErr("Der Eintrag konnte nicht gespeichert werden. Prüf die Zahlen und versuch es nochmals.");
+      setItems([...items, fromRow(data)]);
+    } else {
+      saveLocal([...items, { id: Date.now().toString(36), ...e }]);
+    }
     setF(EMPTY);
+  };
+  const remove = async x => {
+    if (uid) {
+      const { error } = await supabase.from("food_entries").delete().eq("id", x.id);
+      if (error) return setErr("Der Eintrag konnte nicht gelöscht werden.");
+      setItems(items.filter(y => y.id !== x.id));
+    } else saveLocal(items.filter(y => y.id !== x.id));
   };
   const sum = k => Math.round(items.reduce((t, x) => t + (x[k] || 0), 0));
   const g = num(goal), total = sum("kcal"), pct = g > 0 ? Math.min(1, total / g) : 0;
   const shift = n => { const d = new Date(day); d.setDate(d.getDate() + n); setDay(d); };
-  const isToday = dayKey(day) === dayKey(new Date());
+  const isToday = dk === dayKey(new Date());
   const field = (k, label, ph, kb) => (
     <View style={{ flex: 1 }}>
       <Text style={s.label}>{label}</Text>
@@ -231,7 +265,7 @@ function Essen() {
           ))}
         </View>
         <Text style={s.label}>Tagesziel in kcal</Text>
-        <TextInput testID="essen-ziel" style={s.input} value={goal} onChangeText={saveGoal} keyboardType="number-pad" placeholder="Mit Andy besprechen" placeholderTextColor={C.mute} />
+        <TextInput testID="essen-ziel" style={s.input} value={goal} onChangeText={changeGoal} onBlur={storeGoal} onEndEditing={storeGoal} keyboardType="number-pad" placeholder="Mit Andy besprechen" placeholderTextColor={C.mute} />
       </Card>
       <Card>
         <Text style={s.title}>Eintrag hinzufügen</Text>
@@ -248,7 +282,7 @@ function Essen() {
         </View>
         {err ? <Text testID="essen-fehler" style={[s.small, { color: "#ff5a4d", marginTop: 10 }]}>{err}</Text> : null}
         <View style={{ height: 14 }} />
-        <Btn testID="essen-speichern" icon="add-circle" label="Hinzufügen" onPress={add} />
+        <Btn testID="essen-speichern" icon="add-circle" label={busy ? "Speichert …" : "Hinzufügen"} onPress={busy ? () => {} : add} />
       </Card>
       {items.length === 0 ? <Text style={[s.small, { marginBottom: 12 }]}>Für diesen Tag ist noch nichts eingetragen.</Text> : items.map(x => (
         <Card key={x.id} style={s.row}>
@@ -256,36 +290,134 @@ function Essen() {
             <Text style={s.title}>{x.name}</Text>
             <Text style={s.small}>{Math.round(x.kcal)} kcal · E {Math.round(x.p)} g · K {Math.round(x.c)} g · F {Math.round(x.f)} g</Text>
           </View>
-          <Pressable testID={"essen-loeschen-" + x.id} accessibilityRole="button" accessibilityLabel={"Eintrag " + x.name + " löschen"} onPress={() => save(items.filter(y => y.id !== x.id))} style={s.dayBtn}>
+          <Pressable testID={"essen-loeschen-" + x.id} accessibilityRole="button" accessibilityLabel={"Eintrag " + x.name + " löschen"} onPress={() => remove(x)} style={s.dayBtn}>
             <Ionicons name="trash" size={20} color={C.mute} />
           </Pressable>
         </Card>
       ))}
-      <Text style={s.small}>Die Einträge sind auf diesem Gerät gespeichert. Die Werte trägst du selbst ein, sie ersetzen keine Ernährungsberatung.</Text>
+      <Text testID="essen-hinweis" style={s.small}>{uid
+        ? "Die Einträge sind in deinem Konto gespeichert. Andy kann sie als dein Trainer sehen. Die Werte trägst du selbst ein, sie ersetzen keine Ernährungsberatung."
+        : "Du bist nicht angemeldet. Die Einträge sind nur auf diesem Gerät gespeichert. Die Werte trägst du selbst ein, sie ersetzen keine Ernährungsberatung."}</Text>
     </>
   );
 }
 
-function Konto() {
-  const [mail, setMail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState("");
+const AUTH_ERR = [["Invalid login credentials", "E-Mail oder Passwort stimmt nicht."], ["Email not confirmed", "Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der E-Mail."],
+  ["already registered", "Für diese E-Mail gibt es schon ein Konto. Melde dich an."], ["at least", "Das Passwort ist zu kurz. Nimm mindestens 8 Zeichen."],
+  ["rate limit", "Zu viele Versuche. Warte ein paar Minuten und versuch es nochmals."], ["invalid", "Die E-Mail-Adresse ist nicht gültig."]];
+const authMsg = e => { const m = (e && e.message) || ""; const hit = AUTH_ERR.find(([k]) => m.toLowerCase().includes(k.toLowerCase())); return hit ? hit[1] : "Das hat nicht geklappt. Versuch es nochmals."; };
+
+function Kunden() {
+  const [list, setList] = useState(null), [food, setFood] = useState([]), [open, setOpen] = useState(null), [err, setErr] = useState("");
+  const today = dayKey(new Date());
+  const load = async () => {
+    const a = await supabase.from("profiles").select("id,name,active,kcal_goal").eq("role", "client").order("name");
+    const b = await supabase.from("food_entries").select("id,user_id,name,kcal,protein,carbs,fat").eq("day", today).order("created_at");
+    if (a.error || b.error) return setErr("Die Kundenliste konnte nicht geladen werden.");
+    setErr(""); setList(a.data || []); setFood(b.data || []);
+  };
+  useEffect(() => { load(); }, []);
+  const toggle = async c => {
+    const { error } = await supabase.from("profiles").update({ active: !c.active }).eq("id", c.id);
+    if (error) setErr("Die Änderung konnte nicht gespeichert werden."); else load();
+  };
+  return (
+    <>
+      <H2 a="MEINE" b="KUNDEN" />
+      {err ? <Text style={[s.small, { color: "#ff5a4d", marginBottom: 10 }]}>{err}</Text> : null}
+      {list === null ? <Text style={s.small}>Wird geladen …</Text> : list.length === 0 ? <Text style={s.small}>Noch hat sich niemand registriert.</Text> : list.map(c => {
+        const rows = food.filter(x => x.user_id === c.id), total = Math.round(rows.reduce((t, x) => t + Number(x.kcal), 0));
+        return (
+          <Card key={c.id}>
+            <Pressable testID={"kunde-" + c.id} accessibilityRole="button" accessibilityLabel={"Einträge von " + (c.name || "ohne Namen")} onPress={() => setOpen(open === c.id ? null : c.id)} style={s.row}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={s.title}>{c.name || "Ohne Namen"}</Text>
+                <Text style={s.small}>Heute {total} kcal{c.kcal_goal ? " von " + c.kcal_goal : ""} · {c.active ? "freigeschaltet" : "wartet auf Freischaltung"}</Text>
+              </View>
+              <Ionicons name={open === c.id ? "chevron-up" : "chevron-down"} size={22} color={C.lime} />
+            </Pressable>
+            {open === c.id ? (
+              <View style={{ marginTop: 10 }}>
+                {rows.length === 0 ? <Text style={s.small}>Heute noch keine Einträge.</Text> : rows.map(x => (
+                  <View key={x.id} style={s.planRow}>
+                    <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{x.name}</Text>
+                    <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{Math.round(Number(x.kcal))} kcal</Text>
+                  </View>
+                ))}
+                <View style={{ height: 12 }} />
+                <Btn testID={"kunde-aktiv-" + c.id} small ghost icon={c.active ? "lock-closed" : "lock-open"} label={c.active ? "Sperren" : "Freischalten"} onPress={() => toggle(c)} />
+              </View>
+            ) : null}
+          </Card>
+        );
+      })}
+      <Btn testID="kunden-neu-laden" small ghost icon="refresh" label="Neu laden" onPress={load} />
+      <View style={{ height: 16 }} />
+    </>
+  );
+}
+
+function Konto({ session, profile }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState(""), [mail, setMail] = useState(""), [pw, setPw] = useState("");
+  const [msg, setMsg] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setMsg(""); setErr("");
+    const m = mail.trim().toLowerCase();
+    if (mode === "register" && !name.trim()) return setErr("Bitte gib deinen Namen ein.");
+    if (!/^\S+@\S+\.\S+$/.test(m)) return setErr("Bitte gib eine gültige E-Mail-Adresse ein.");
+    if (pw.length < 8) return setErr("Das Passwort braucht mindestens 8 Zeichen.");
+    setBusy(true);
+    if (mode === "login") {
+      const { error } = await supabase.auth.signInWithPassword({ email: m, password: pw });
+      if (error) setErr(authMsg(error)); else setPw("");
+    } else {
+      const { data, error } = await supabase.auth.signUp({ email: m, password: pw, options: { data: { name: name.trim().slice(0, 80) } } });
+      if (error) setErr(authMsg(error));
+      else { setPw(""); if (!data.session) { setMode("login"); setMsg("Fast geschafft: Wir haben dir eine E-Mail geschickt. Bestätige den Link darin und melde dich dann hier an."); } }
+    }
+    setBusy(false);
+  };
+  if (session) return (
+    <>
+      <H2 a="DEIN" b="KONTO" />
+      <Card>
+        <Text testID="konto-name" style={s.title}>{(profile && profile.name) || "Angemeldet"}</Text>
+        <Text style={s.small}>{session.user.email}</Text>
+        <Text testID="konto-status" style={[s.small, { marginTop: 8, color: C.lime }]}>
+          {!profile ? "Profil wird geladen …" : profile.role === "trainer" ? "Du bist als Trainer angemeldet." : profile.active ? "Dein Konto ist freigeschaltet." : "Dein Konto wartet auf die Freischaltung durch Andy. Dein Essen kannst du schon jetzt eintragen."}
+        </Text>
+        <View style={{ height: 14 }} />
+        <Btn testID="logout-btn" ghost icon="log-out" label="Abmelden" onPress={() => supabase.auth.signOut()} />
+      </Card>
+      {profile && profile.role === "trainer" ? <Kunden /> : null}
+    </>
+  );
   return (
     <>
       <H2 a="DEIN" b="KONTO" />
       <Card>
-        <Text style={s.p}>Als Kundin oder Kunde siehst du hier deinen Wunschzettel, deinen Trainingsplan, deinen Fortschritt und deine Termine.</Text>
+        <Text style={s.p}>{mode === "login" ? "Melde dich an, damit dein Essen in deinem Konto gespeichert wird und Andy dich begleiten kann." : "Leg dein Konto an. Andy schaltet deinen persönlichen Bereich danach frei."}</Text>
+        {mode === "register" ? (<>
+          <Text style={s.label}>Vorname und Name</Text>
+          <TextInput testID="login-name" style={s.input} value={name} onChangeText={setName} placeholder="Vorname Name" placeholderTextColor={C.mute} autoComplete="name" />
+        </>) : null}
         <Text style={s.label}>E-Mail</Text>
-        <TextInput testID="login-mail" style={s.input} value={mail} onChangeText={setMail} autoCapitalize="none" keyboardType="email-address" placeholder="name@beispiel.ch" placeholderTextColor={C.mute} />
+        <TextInput testID="login-mail" style={s.input} value={mail} onChangeText={setMail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" placeholder="name@beispiel.ch" placeholderTextColor={C.mute} />
         <Text style={s.label}>Passwort</Text>
-        <TextInput testID="login-pw" style={s.input} value={pw} onChangeText={setPw} secureTextEntry placeholder="Passwort" placeholderTextColor={C.mute} />
-        <View style={{ height: 14 }} />
-        <Btn testID="login-btn" label="Anmelden" onPress={() => setMsg("Die Anmeldung wird gerade eingerichtet und funktioniert in dieser Testversion noch nicht.")} />
+        <TextInput testID="login-pw" style={s.input} value={pw} onChangeText={setPw} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Mindestens 8 Zeichen" placeholderTextColor={C.mute} />
+        {err ? <Text testID="login-fehler" style={[s.small, { marginTop: 10, color: "#ff5a4d" }]}>{err}</Text> : null}
         {msg ? <Text testID="login-msg" style={[s.small, { marginTop: 10, color: C.lime }]}>{msg}</Text> : null}
+        <View style={{ height: 14 }} />
+        <Btn testID="login-btn" icon={mode === "login" ? "log-in" : "person-add"} label={busy ? "Einen Moment …" : mode === "login" ? "Anmelden" : "Konto anlegen"} onPress={busy ? () => {} : submit} />
+        <View style={{ height: 10 }} />
+        <Btn testID="login-wechsel" ghost label={mode === "login" ? "Neues Konto anlegen" : "Ich habe schon ein Konto"} onPress={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); setMsg(""); }} />
       </Card>
       <Card>
-        <Text style={s.title}>Noch kein Konto?</Text>
-        <Text style={s.small}>Schreib Andy per WhatsApp. Er legt dein Konto an.</Text>
+        <Text style={s.title}>Fragen zum Konto?</Text>
+        <Text style={s.small}>Schreib Andy per WhatsApp.</Text>
         <View style={{ height: 12 }} />
-        <Btn testID="konto-whatsapp" ghost label="Per WhatsApp schreiben" onPress={() => Linking.openURL(WA)} />
+        <Btn testID="konto-whatsapp" ghost icon="logo-whatsapp" label="Per WhatsApp schreiben" onPress={() => Linking.openURL(WA)} />
       </Card>
     </>
   );
@@ -293,6 +425,19 @@ function Konto() {
 
 export default function App() {
   const [tab, setTab] = useState("start");
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const uid = session ? session.user.id : null;
+  const loadProfile = () => {
+    if (!uid) return setProfile(null);
+    supabase.from("profiles").select("id,name,role,active,kcal_goal").eq("id", uid).maybeSingle().then(({ data }) => setProfile(data || null));
+  };
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session || null)).catch(() => {});
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, sess) => setSession(sess || null));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+  useEffect(() => { loadProfile(); }, [uid]);
   return (
     <View style={s.root}>
       <StatusBar style="light" />
@@ -304,8 +449,8 @@ export default function App() {
         {tab === "start" && <Start go={setTab} />}
         {tab === "artikel" && <Artikel />}
         {tab === "plaene" && <Plaene />}
-        {tab === "essen" && <Essen />}
-        {tab === "konto" && <Konto />}
+        {tab === "essen" && <Essen session={session} profile={profile} reloadProfile={loadProfile} />}
+        {tab === "konto" && <Konto session={session} profile={profile} />}
       </ScrollView>
       <View style={s.more}>
         <Text style={s.moreText}>Mehr nutzen?</Text>
