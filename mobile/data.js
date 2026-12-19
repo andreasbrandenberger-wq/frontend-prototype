@@ -26,3 +26,23 @@ export const OFFERS = [
   { title: "Online-Ernährungsberatung", detail: "30 Minuten CHF 30 · 60 Minuten CHF 50", price: "ab CHF 30" },
   { title: "Live-Training Selbstverteidigung", detail: "Jeden Mittwoch 13:30–14:30 per Video", price: "CHF 10" },
   { title: "Live-Training Boxen", detail: "Jeden Mittwoch 14:30–15:30 per Video", price: "CHF 10" }];
+
+export const GROUPS = [
+  { id: "einsteiger", icon: "walk", title: "Einsteiger", lead: "Du fängst neu an oder steigst nach einer langen Pause wieder ein.",
+    points: ["Ruhiger Einstieg mit sauberer Technik", "Plan, der zu deinem Alltag passt", "Zwei feste Termine pro Woche als Start"],
+    note: "" },
+  { id: "schwangere", icon: "heart", title: "Schwangere", lead: "Bewegung in der Schwangerschaft, abgestimmt auf dich und deine Woche.",
+    points: ["Training nur nach Rücksprache mit deiner Ärztin oder Hebamme", "Jede Einheit wird an dein Befinden angepasst", "Online per Video, bequem von zuhause"],
+    note: "Bitte kläre vor dem ersten Training ab, ob aus medizinischer Sicht etwas dagegen spricht. Bei Beschwerden brechen wir ab." },
+  { id: "nachgeburt", icon: "flower", title: "Nach der Geburt", lead: "Schritt für Schritt zurück zu Kraft und Belastbarkeit.",
+    points: ["Start erst nach der ärztlichen Nachkontrolle", "Aufbau in deinem Tempo", "Kurze Einheiten, die neben dem Baby Platz haben"],
+    note: "Die Rückbildung bei Hebamme oder Physiotherapie hat Vorrang. Das Training ergänzt sie und ersetzt sie nicht." },
+  { id: "kinder", icon: "happy", title: "Kinder und Jugendliche", lead: "Selbstverteidigung, Boxen und MMA, altersgerecht und mit klaren Regeln.",
+    points: ["Koordination, Respekt und Selbstvertrauen", "Gruppen nach Alter", "Anmeldung durch die Eltern"],
+    note: "" },
+  { id: "sechzigplus", icon: "sunny", title: "60 plus", lead: "Kraft, Gleichgewicht und Beweglichkeit für den Alltag.",
+    points: ["Übungen, die sicher sind und fordern", "Rücksicht auf Vorerkrankungen", "Online oder nach Absprache"],
+    note: "Bei Herz-Kreislauf-Erkrankungen oder Beschwerden kläre das Training vorher ärztlich ab." },
+  { id: "athletik", icon: "flash", title: "Sportlerinnen und Sportler", lead: "Athletiktraining für mehr Kraft, Tempo und Stabilität in deiner Sportart.",
+    points: ["Analyse deiner Ausgangslage", "Planung rund um Saison und Wettkampf", "Kraft, Schnelligkeit und Beweglichkeit"],
+    note: "" }];

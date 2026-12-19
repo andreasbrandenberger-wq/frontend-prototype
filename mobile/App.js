@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { ARTICLES, PLANS, OFFERS } from "./data";
+import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const WA = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für dein Online-Training.");
@@ -35,8 +35,33 @@ const H2 = ({ a, b }) => (
   </View>
 );
 
+function Gruppe({ g, back }) {
+  const wa = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für das Training für: " + g.title + ".");
+  return (
+    <>
+      <Btn testID="gruppe-zurueck" ghost icon="arrow-back" label="Zurück" onPress={back} />
+      <Text style={[s.kicker, { marginTop: 18 }]}>TRAINING FÜR</Text>
+      <Text style={s.h1}>{g.title}</Text>
+      <Text style={[s.p, { marginTop: 12 }]}>{g.lead}</Text>
+      <Card style={{ marginTop: 16 }}>
+        {g.points.map(t => (
+          <View key={t} style={s.point}>
+            <Ionicons name="checkmark-circle" size={20} color={C.lime} style={{ marginRight: 10, marginTop: 2 }} />
+            <Text style={[s.p, { flex: 1 }]}>{t}</Text>
+          </View>
+        ))}
+      </Card>
+      {g.note ? <Text style={[s.small, { marginBottom: 14 }]}>{g.note}</Text> : null}
+      <Btn testID="gruppe-whatsapp" icon="logo-whatsapp" label="Andy dazu schreiben" onPress={() => Linking.openURL(wa)} />
+    </>
+  );
+}
+
 function Start({ go }) {
   const weds = nextWednesdays(2);
+  const [gid, setGid] = useState(null);
+  const g = GROUPS.find(x => x.id === gid);
+  if (g) return <Gruppe g={g} back={() => setGid(null)} />;
   return (
     <>
       <ImageBackground source={require("./assets/athlete.jpg")} style={s.heroBox} imageStyle={s.heroImg} resizeMode="cover" accessibilityLabel="Andy beim Training mit Kurzhantel">
@@ -50,6 +75,17 @@ function Start({ go }) {
           <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
         </View>
       </ImageBackground>
+
+      <H2 a="FÜR" b="WEN?" />
+      <View style={s.grid}>
+        {GROUPS.map(x => (
+          <Pressable key={x.id} testID={"gruppe-" + x.id} accessibilityRole="button" accessibilityLabel={x.title} onPress={() => setGid(x.id)}
+            style={({ pressed }) => [s.tile, pressed && { opacity: 0.7 }]}>
+            <Ionicons name={x.icon} size={26} color={C.lime} />
+            <Text style={s.tileText}>{x.title}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <H2 a="ONLINE" b="ANGEBOT" />
       {OFFERS.map(o => (
@@ -202,6 +238,10 @@ const s = StyleSheet.create({
   heroImg: { borderRadius: 16 },
   heroShade: { padding: 16, paddingTop: 22, backgroundColor: "rgba(10,11,9,0.72)" },
   flyer: { width: "100%", aspectRatio: 900 / 1122 },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  tile: { width: "48.5%", backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10, minHeight: 96, justifyContent: "space-between" },
+  tileText: { color: C.ink, fontSize: 16, fontWeight: "700", marginTop: 10 },
+  point: { flexDirection: "row", paddingVertical: 6 },
   more: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card },
   moreText: { flex: 1, color: C.ink, fontSize: 15, fontWeight: "700" },
   btnSmall: { paddingVertical: 9, paddingHorizontal: 14 },
