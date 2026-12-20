@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
+import { LUNCHES, DINNERS } from "./meal-plans";
 import { supabase } from "./supabase";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
@@ -554,23 +555,42 @@ const BREAKFAST_IMAGES = [
   require("./assets/breakfast-day-7.jpg"),
 ];
 
-function BreakfastPlan() {
+const LUNCH_IMAGES = [
+  require("./assets/lunch-day-1.jpg"),
+  require("./assets/lunch-day-2.jpg"),
+  require("./assets/lunch-day-3.jpg"),
+  require("./assets/lunch-day-4.jpg"),
+  require("./assets/lunch-day-5.jpg"),
+  require("./assets/lunch-day-6.jpg"),
+  require("./assets/lunch-day-7.jpg"),
+];
+const DINNER_IMAGES = [
+  require("./assets/dinner-day-1.jpg"),
+  require("./assets/dinner-day-2.jpg"),
+  require("./assets/dinner-day-3.jpg"),
+  require("./assets/dinner-day-4.jpg"),
+  require("./assets/dinner-day-5.jpg"),
+  require("./assets/dinner-day-6.jpg"),
+  require("./assets/dinner-day-7.jpg"),
+];
+
+function MealPlan({ recipes, images, title, description, id, openLabel, closeLabel, sources = false }) {
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState(null);
   const toggle = () => { setExpanded(v => !v); setSelected(null); };
   return (
     <Card>
       <Text style={s.kicker}>REZEPTIDEEN · 7 TAGE</Text>
-      <Text style={[s.title, { fontSize: 20, marginTop: 4 }]}>Dein Frühstücksplan für 7 Tage</Text>
-      <Text style={[s.small, { marginTop: 6, marginBottom: 12 }]}>Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten.</Text>
-      <Btn testID="fruehstueck-wochenplan" icon={expanded ? "chevron-up" : "restaurant"} ghost={expanded} label={expanded ? "Frühstücksplan schliessen" : "7-Tage-Frühstücksplan öffnen"} onPress={toggle} />
+      <Text style={[s.title, { fontSize: 20, marginTop: 4 }]}>{title}</Text>
+      <Text style={[s.small, { marginTop: 6, marginBottom: 12 }]}>{description}</Text>
+      <Btn testID={id + "-wochenplan"} icon={expanded ? "chevron-up" : "restaurant"} ghost={expanded} label={expanded ? closeLabel : openLabel} onPress={toggle} />
       {expanded ? <>
         <Text style={[s.small, { marginTop: 12, marginBottom: 8 }]}>Wähle einen Tag für Zutaten und Zubereitung. Die Angaben sind ungefähre Richtwerte pro Portion.</Text>
-        {BREAKFASTS.map((recipe, index) => {
+        {recipes.map((recipe, index) => {
           const open = selected === index;
           return <View key={recipe.day} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 10 }}>
-            <Pressable testID={"fruehstueck-tag-" + index} accessibilityRole="button" accessibilityLabel={recipe.day + ": " + recipe.title} accessibilityState={{ expanded: open }} onPress={() => setSelected(open ? null : index)} style={[s.row, { alignItems: "center" }]}>
-              <Image source={BREAKFAST_IMAGES[index]} style={{ width: 76, height: 58, borderRadius: 9, marginRight: 10 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
+            <Pressable testID={id + "-tag-" + index} accessibilityRole="button" accessibilityLabel={recipe.day + ": " + recipe.title} accessibilityState={{ expanded: open }} onPress={() => setSelected(open ? null : index)} style={[s.row, { alignItems: "center" }]}>
+              <Image source={images[index]} style={{ width: 76, height: 58, borderRadius: 9, marginRight: 10 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
               <View style={{ flex: 1 }}>
                 <Text style={s.kicker}>{recipe.day}</Text>
                 <Text style={s.title}>{recipe.title}</Text>
@@ -579,7 +599,7 @@ function BreakfastPlan() {
               <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={C.lime} />
             </Pressable>
             {open ? <View style={{ paddingTop: 10, paddingLeft: 4 }}>
-              <Image source={BREAKFAST_IMAGES[index]} style={{ width: "100%", aspectRatio: 1.45, borderRadius: 12, marginBottom: 12 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
+              <Image source={images[index]} style={{ width: "100%", aspectRatio: 1.45, borderRadius: 12, marginBottom: 12 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
               <Text style={s.kicker}>ZUTATEN · 1 PORTION</Text>
               {recipe.ingredients.map(ingredient => <Text key={ingredient} style={[s.p, { marginTop: 3 }]}>• {ingredient}</Text>)}
               <Text style={[s.kicker, { marginTop: 12 }]}>ZUBEREITUNG</Text>
@@ -587,7 +607,8 @@ function BreakfastPlan() {
             </View> : null}
           </View>;
         })}
-        <Text style={[s.small, { marginTop: 8 }]}>Die Fotos zeigen Serviervorschläge. Die Nährwerte sind Schätzungen und hängen von Produkt und Portionsgrösse ab. Passe die Mengen deinem Hunger, Training und persönlichen Bedarf an. Die Ideen sind kein individuelles Ernährungsprogramm.</Text>
+        <Text style={[s.small, { marginTop: 8 }]}>Die Fotos zeigen Serviervorschläge. Die Nährwerte sind Schätzungen und hängen von Produkt und Portionsgrösse ab. Passe die Mengen deinem Hunger, Training und persönlichen Bedarf an. Die Ideen sind kein individuelles Ernährungsprogramm und keine Tagesvorgabe. Ergänze Mahlzeiten oder Zwischenmahlzeiten nach deinem Bedarf.</Text>
+        {sources ? <Text style={[s.small, { marginTop: 8 }]}>Nährwertbasis: <Text style={{ color: C.lime }} accessibilityRole="link" onPress={() => Linking.openURL("https://www.blv.admin.ch/de/schweizer-naehrwertdatenbank")}>Schweizer Nährwertdatenbank (BLV), V7.1</Text>. Wraps und Soba gemäss beispielhaften Produktangaben.</Text> : null}
       </> : null}
     </Card>
   );
@@ -661,7 +682,9 @@ function Essen({ session, profile, reloadProfile }) {
   return (
     <>
       <H2 a="DEIN" b="ESSEN" />
-      <BreakfastPlan />
+      <MealPlan recipes={BREAKFASTS} images={BREAKFAST_IMAGES} id="fruehstueck" title="Dein Frühstücksplan für 7 Tage" description="Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten." openLabel="7-Tage-Frühstücksplan öffnen" closeLabel="Frühstücksplan schliessen" />
+      <MealPlan recipes={LUNCHES} images={LUNCH_IMAGES} id="mittag" title="Dein Mittagessen für 7 Tage" description="Bunte, alltagstaugliche Mahlzeiten mit Gemüse, Vollkorn und abwechslungsreichen Eiweissquellen." openLabel="7-Tage-Mittagsplan öffnen" closeLabel="Mittagsplan schliessen" sources />
+      <MealPlan recipes={DINNERS} images={DINNER_IMAGES} id="abend" title="Dein Abendessen für 7 Tage" description="Wärmende, unkomplizierte Gerichte mit Gemüse, sättigenden Beilagen und verschiedenen Eiweissquellen." openLabel="7-Tage-Abendplan öffnen" closeLabel="Abendplan schliessen" sources />
       <View style={s.dayRow}>
         <Pressable testID="essen-zurueck" accessibilityRole="button" accessibilityLabel="Vorheriger Tag" onPress={() => shift(-1)} style={s.dayBtn}><Ionicons name="chevron-back" size={22} color={C.lime} /></Pressable>
         <Text testID="essen-tag" style={s.dayText}>{isToday ? "Heute" : fmt(day)}</Text>
