@@ -34,8 +34,8 @@ export const PLANS = [
 export const OFFERS = [
   { title: "Online Personal Training", detail: "1 Stunde per Video", price: "CHF 50" },
   { title: "Online-Ernährungsberatung", detail: "30 Minuten CHF 30 · 60 Minuten CHF 50", price: "ab CHF 30" },
-  { title: "Live-Training Selbstverteidigung", detail: "Jeden Mittwoch 13:30–14:30 per Video", price: "CHF 10" },
-  { title: "Live-Training Boxen", detail: "Jeden Mittwoch 14:30–15:30 per Video", price: "CHF 10" }];
+  { title: "Live-Training Selbstverteidigung", detail: "Jeden Mittwoch 13:30–14:30 per Video", price: "CHF 5" },
+  { title: "Live-Training Boxen", detail: "Jeden Mittwoch 14:30–15:30 per Video", price: "CHF 5" }];
 
 export const GROUPS = [
   { id: "einsteiger", icon: "walk", title: "Einsteiger", lead: "Du fängst neu an oder steigst nach einer langen Pause wieder ein.",
