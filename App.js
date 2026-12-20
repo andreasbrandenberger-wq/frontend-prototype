@@ -534,6 +534,65 @@ const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "
 const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n >= 0 ? n : 0; };
 const EMPTY = { name: "", kcal: "", p: "", c: "", f: "" };
 
+const BREAKFASTS = [
+  { day: "Montag", title: "Rührei mit Avocado", icon: "🍳", ingredients: ["2 Eier", "¼ Avocado", "Cherrytomaten", "1 Scheibe Vollkornbrot"], kcal: 340, protein: 18, prep: "Eier verquirlen und in einer beschichteten Pfanne stocken lassen. Mit Avocado, Tomaten und Brot servieren." },
+  { day: "Dienstag", title: "Beeren-Protein-Bowl", icon: "🍓", ingredients: ["200 g laktosefreier Skyr", "100 g Beeren", "30 g Haferflocken"], kcal: 290, protein: 25, prep: "Skyr in eine Schüssel geben, Beeren und Haferflocken darauf verteilen." },
+  { day: "Mittwoch", title: "Gemüseomelette", icon: "🍄", ingredients: ["2 Eier", "100 g Eiklar", "Pilze", "Spinat", "1 TL Olivenöl"], kcal: 270, protein: 27, prep: "Pilze und Spinat im Öl kurz anbraten. Eier und Eiklar verquirlen, dazugeben und vollständig stocken lassen." },
+  { day: "Donnerstag", title: "Protein-Porridge", icon: "🥣", ingredients: ["40 g Haferflocken", "20 g Proteinpulver", "½ Banane", "Wasser", "Zimt"], kcal: 285, protein: 21, prep: "Haferflocken mit Wasser köcheln lassen. Proteinpulver nach dem Kochen einrühren und mit Banane und Zimt garnieren." },
+  { day: "Freitag", title: "Lachs-Frühstück", icon: "🥪", ingredients: ["1 Scheibe Vollkornbrot", "60 g Räucherlachs", "1 gekochtes Ei", "Gurke"], kcal: 280, protein: 22, prep: "Brot mit Gurke und Lachs belegen. Das gekochte Ei dazu servieren." },
+  { day: "Samstag", title: "Protein-Pancakes", icon: "🥞", ingredients: ["1 Ei", "½ Banane", "30 g Haferflocken", "20 g Proteinpulver"], kcal: 310, protein: 26, prep: "Banane zerdrücken, mit Ei, Haferflocken und Proteinpulver vermengen. Bei Bedarf etwas Wasser dazugeben. Kleine Pancakes in einer beschichteten Pfanne auf beiden Seiten durchbacken." },
+  { day: "Sonntag", title: "Italienisches Frühstück", icon: "🍅", ingredients: ["60 g Mozzarella", "Tomaten", "Basilikum", "1 Ei", "1 Scheibe Vollkornbrot"], kcal: 350, protein: 23, prep: "Mozzarella und Tomaten aufschneiden, mit Basilikum anrichten. Mit gekochtem Ei und Vollkornbrot geniessen." },
+];
+
+const BREAKFAST_IMAGES = [
+  require("./assets/breakfast-day-1.jpg"),
+  require("./assets/breakfast-day-2.jpg"),
+  require("./assets/breakfast-day-3.jpg"),
+  require("./assets/breakfast-day-4.jpg"),
+  require("./assets/breakfast-day-5.jpg"),
+  require("./assets/breakfast-day-6.jpg"),
+  require("./assets/breakfast-day-7.jpg"),
+];
+
+function BreakfastPlan() {
+  const [expanded, setExpanded] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const toggle = () => { setExpanded(v => !v); setSelected(null); };
+  return (
+    <Card>
+      <Text style={s.kicker}>REZEPTIDEEN · 7 TAGE</Text>
+      <Text style={[s.title, { fontSize: 20, marginTop: 4 }]}>Dein Frühstücksplan für 7 Tage</Text>
+      <Text style={[s.small, { marginTop: 6, marginBottom: 12 }]}>Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten.</Text>
+      <Btn testID="fruehstueck-wochenplan" icon={expanded ? "chevron-up" : "restaurant"} ghost={expanded} label={expanded ? "Frühstücksplan schliessen" : "7-Tage-Frühstücksplan öffnen"} onPress={toggle} />
+      {expanded ? <>
+        <Text style={[s.small, { marginTop: 12, marginBottom: 8 }]}>Wähle einen Tag für Zutaten und Zubereitung. Die Angaben sind ungefähre Richtwerte pro Portion.</Text>
+        {BREAKFASTS.map((recipe, index) => {
+          const open = selected === index;
+          return <View key={recipe.day} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 10 }}>
+            <Pressable testID={"fruehstueck-tag-" + index} accessibilityRole="button" accessibilityLabel={recipe.day + ": " + recipe.title} accessibilityState={{ expanded: open }} onPress={() => setSelected(open ? null : index)} style={[s.row, { alignItems: "center" }]}>
+              <Image source={BREAKFAST_IMAGES[index]} style={{ width: 76, height: 58, borderRadius: 9, marginRight: 10 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.kicker}>{recipe.day}</Text>
+                <Text style={s.title}>{recipe.title}</Text>
+                <Text style={[s.small, { color: C.lime }]}>Ca. {recipe.kcal} kcal · {recipe.protein} g Eiweiss</Text>
+              </View>
+              <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={C.lime} />
+            </Pressable>
+            {open ? <View style={{ paddingTop: 10, paddingLeft: 4 }}>
+              <Image source={BREAKFAST_IMAGES[index]} style={{ width: "100%", aspectRatio: 1.45, borderRadius: 12, marginBottom: 12 }} resizeMode="cover" accessibilityLabel={recipe.title + " (Beispielbild)"} />
+              <Text style={s.kicker}>ZUTATEN · 1 PORTION</Text>
+              {recipe.ingredients.map(ingredient => <Text key={ingredient} style={[s.p, { marginTop: 3 }]}>• {ingredient}</Text>)}
+              <Text style={[s.kicker, { marginTop: 12 }]}>ZUBEREITUNG</Text>
+              <Text style={[s.p, { marginTop: 4 }]}>{recipe.prep}</Text>
+            </View> : null}
+          </View>;
+        })}
+        <Text style={[s.small, { marginTop: 8 }]}>Die Fotos zeigen Serviervorschläge. Die Nährwerte sind Schätzungen und hängen von Produkt und Portionsgrösse ab. Passe die Mengen deinem Hunger, Training und persönlichen Bedarf an. Die Ideen sind kein individuelles Ernährungsprogramm.</Text>
+      </> : null}
+    </Card>
+  );
+}
+
 function Essen({ session, profile, reloadProfile }) {
   const uid = session ? session.user.id : null;
   const [day, setDay] = useState(() => new Date());
@@ -602,6 +661,7 @@ function Essen({ session, profile, reloadProfile }) {
   return (
     <>
       <H2 a="DEIN" b="ESSEN" />
+      <BreakfastPlan />
       <View style={s.dayRow}>
         <Pressable testID="essen-zurueck" accessibilityRole="button" accessibilityLabel="Vorheriger Tag" onPress={() => shift(-1)} style={s.dayBtn}><Ionicons name="chevron-back" size={22} color={C.lime} /></Pressable>
         <Text testID="essen-tag" style={s.dayText}>{isToday ? "Heute" : fmt(day)}</Text>
