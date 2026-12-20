@@ -217,17 +217,144 @@ function MuscleFigure({ zones, back }) {
   );
 }
 
+const WEEKLY_PLANS = [
+  {
+    id: "home-5", title: "5-Tage-Plan für zuhause", label: "Ohne Geräte · Kraft & Kondition",
+    description: "Fünf abwechslungsreiche Einheiten von etwa 15–30 Minuten. Samstag und Sonntag sind frei für Erholung oder lockere Bewegung.",
+    days: [
+      { title: "Ganzkörperkraft", time: "20–25 Min.", icon: "barbell", zones: ["legs", "chest", "core", "back"],
+        exercises: [["Kniebeugen", "2–3 × 12", "Ruhig tiefgehen, Knie folgen den Zehen."], ["Liegestütze an der Wand oder am Boden", "2–3 × 8", "Körper in einer Linie halten."], ["Ausfallschritte rückwärts", "2 × 8 je Seite", "Kontrolliert absenken."], ["Rückenheben in Bauchlage", "2 × 10", "Brust nur leicht anheben."], ["Unterarmstütz", "2 × 20–30 Sek.", "Rumpf aktiv halten, gleichmässig atmen."]] },
+      { title: "Ausdauer ohne Sprünge", time: "15–20 Min.", icon: "heart", zones: ["legs", "core", "shoulders"],
+        exercises: [["Marschieren an Ort", "3 × 45 Sek.", "Arme locker mitschwingen."], ["Seitwärtsschritte", "3 × 45 Sek.", "Tempo angenehm wählen."], ["Knieheben im Stand", "3 × 30 Sek.", "Aufrecht bleiben."], ["Schattenboxen locker", "3 × 45 Sek.", "Nicht ruckartig durchstrecken."], ["Gehen zum Auslaufen", "3 Min.", "Atmung beruhigen."]] },
+      { title: "Rumpf & Beweglichkeit", time: "15–20 Min.", icon: "body", zones: ["core", "back"],
+        exercises: [["Käferübung (Dead Bug)", "2 × 8 je Seite", "Rücken ruhig auf der Unterlage halten."], ["Diagonalstrecken im Vierfüssler", "2 × 8 je Seite", "Hüfte stabil halten."], ["Seitstütz auf den Knien", "2 × 20 Sek. je Seite", "Schulter und Hüfte ausrichten."], ["Katzenbuckel und Pferderücken", "2 × 8", "Langsam im schmerzfreien Bereich."], ["Brustwirbelsäulen-Rotation", "2 × 6 je Seite", "Ohne Schwung bewegen."]] },
+      { title: "Beine & Gesäss", time: "20–25 Min.", icon: "walk", zones: ["legs", "core"],
+        exercises: [["Kniebeugen", "3 × 10", "Füsse flach am Boden."], ["Geteilte Kniebeugen", "2 × 8 je Seite", "Bei Bedarf an einer Wand abstützen."], ["Gesässbrücke", "3 × 12", "Becken kontrolliert heben."], ["Wadenheben", "2 × 15", "Langsam heben und senken."], ["Wandsitz", "2 × 20–30 Sek.", "Bequeme Tiefe wählen."]] },
+      { title: "Oberkörper & Haltung", time: "20–25 Min.", icon: "fitness", zones: ["chest", "back", "shoulders", "arms", "core"],
+        exercises: [["Liegestütze an der Wand oder am Boden", "3 × 8", "Ausatmen beim Hochdrücken."], ["Wandengel", "2 × 10", "Arme langsam auf und ab bewegen."], ["W-Heben in Bauchlage", "2 × 10", "Schulterblätter sanft zusammenführen."], ["Schultertippen im erhöhten Stütz", "2 × 8 je Seite", "Becken möglichst ruhig halten."], ["Diagonalstrecken im Vierfüssler", "2 × 8 je Seite", "Langsam und kontrolliert."]] },
+    ],
+    recovery: "Tag 6 und 7: Erholung, bei Lust Spaziergang oder sanfte Mobilität.",
+  },
+  {
+    id: "women-week", title: "Wochenplan für Frauen", label: "Zuhause · Kraft, Stabilität & Wohlbefinden",
+    description: "Sieben Tage mit Unterkörper, Oberkörper, Rumpf, Ausdauer, Ganzkörper, Beweglichkeit und aktiver Erholung. Ohne Geräte; für gesunde erwachsene Frauen, unabhängig vom Trainingsziel.",
+    days: [
+      { title: "Unterkörper & Gesäss", time: "20–25 Min.", icon: "walk", zones: ["legs", "core"],
+        exercises: [["Kniebeugen", "2–3 × 12", "Rumpf stabil, Bewegungsumfang nach Können."], ["Ausfallschritte rückwärts", "2 × 8 je Seite", "Bei Bedarf leicht abstützen."], ["Gesässbrücke", "3 × 12", "Becken gleichmässig heben."], ["Seitliches Beinheben", "2 × 12 je Seite", "Hüfte ruhig halten."], ["Wadenheben", "2 × 15", "Langsam und kontrolliert."]] },
+      { title: "Oberkörper & Haltung", time: "20–25 Min.", icon: "barbell", zones: ["chest", "back", "shoulders", "arms"],
+        exercises: [["Wandliegestütze", "3 × 10", "Ellbogen leicht angewinkelt führen."], ["W-Heben in Bauchlage", "2 × 12", "Schulterblätter sanft aktivieren."], ["Wandengel", "2 × 10", "Arme ohne Druck hochführen."], ["Armkreisen im Stand", "2 × 30 Sek.", "Schultern locker halten."], ["Schultertippen im erhöhten Stütz", "2 × 8 je Seite", "Körper ruhig halten."]] },
+      { title: "Rumpfstabilität", time: "15–20 Min.", icon: "body", zones: ["core", "back"],
+        exercises: [["Käferübung (Dead Bug)", "2 × 8 je Seite", "Atmung ruhig, Bewegung kontrolliert."], ["Diagonalstrecken im Vierfüssler", "2 × 8 je Seite", "Hüfte stabil halten."], ["Unterarmstütz mit Knien am Boden", "2 × 20–30 Sek.", "Aktiv stützen und atmen."], ["Seitstütz auf den Knien", "2 × 15–20 Sek. je Seite", "Becken anheben, ohne zu verdrehen."], ["Katzenbuckel und Pferderücken", "2 × 8", "Langsam bewegen."]] },
+      { title: "Gelenkschonende Ausdauer", time: "15–25 Min.", icon: "heart", zones: ["legs", "core"],
+        exercises: [["Marschieren an Ort", "3 × 45 Sek.", "Locker beginnen."], ["Seitwärtsschritte mit Armbewegung", "3 × 45 Sek.", "Nicht springen."], ["Knieheben abwechselnd", "3 × 30 Sek.", "Aufrechter Oberkörper."], ["Seitliches Gehen", "3 × 45 Sek.", "In eigenem Tempo trainieren."], ["Lockeres Auslaufen", "3 Min.", "Ruhig atmen."]] },
+      { title: "Ganzkörperkraft", time: "20–25 Min.", icon: "fitness", zones: ["legs", "core", "chest", "back", "arms"],
+        exercises: [["Kniebeugen", "2–3 × 12", "Füsse geerdet, Bewegung sauber."], ["Liegestütze an der Wand oder am Boden", "2 × 8–10", "Körper gerade halten."], ["Gesässbrücke", "2 × 12", "Kontrolliert heben."], ["W-Heben in Bauchlage", "2 × 10", "Schultern nicht hochziehen."], ["Unterarmstütz", "2 × 20 Sek.", "Regelmässig atmen."]] },
+      { title: "Beweglichkeit & Entspannung", time: "10–15 Min.", icon: "leaf", zones: ["back", "legs", "shoulders"],
+        exercises: [["Katzenbuckel und Pferderücken", "2 × 8", "Sanft bewegen."], ["Hüftbeuger-Dehnung", "2 × 20 Sek. je Seite", "Ohne ins Hohlkreuz zu gehen."], ["Brustöffnung im Stand", "2 × 20 Sek.", "Schultern locker lassen."], ["Seitneigung im Stand", "2 × 20 Sek. je Seite", "Nur angenehm weit neigen."], ["Ruhige Bauchatmung", "2 Min.", "Entspannt ein- und ausatmen."]] },
+      { title: "Aktive Erholung", time: "10–30 Min. optional", icon: "sunny", zones: [],
+        exercises: [["Entspannter Spaziergang", "10–30 Min.", "Gerne auch draussen."], ["Sanftes Schulterkreisen", "1–2 Min.", "Locker und ohne Druck."], ["Lockere Fuss- und Hüftbewegungen", "2 Min.", "Bewegung geniessen."], ["Ruhige Atmung", "2 Min.", "Erholung hat Vorrang."]] },
+    ],
+    recovery: "Bei Schwangerschaft, nach der Geburt oder gesundheitlichen Beschwerden ist dieser allgemeine Wochenplan nicht automatisch geeignet. Lass dir einen individuell passenden Plan erstellen.",
+  },
+];
+
+function WeeklyPlan({ plan }) {
+  const [open, setOpen] = useState(0);
+  return (
+    <Card>
+      <View style={{ padding: 12, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, borderRadius: 12, marginBottom: 12 }}>
+        <Text style={s.kicker}>{plan.label.toUpperCase()}</Text>
+        <Text style={{ fontWeight: "900", color: C.ink, fontSize: 22, marginVertical: 6 }}>{plan.title}</Text>
+        <Text style={s.small}>{plan.description}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
+          {plan.days.map((d, i) => (
+            <Pressable key={d.title} accessibilityRole="button" accessibilityLabel={"Tag " + (i + 1) + ": " + d.title}
+              accessibilityState={{ selected: open === i }} onPress={() => setOpen(open === i ? -1 : i)}
+              style={{ backgroundColor: open === i ? C.lime : C.card, borderColor: C.line, borderWidth: 1, paddingVertical: 8, paddingHorizontal: 10, marginRight: 5, marginBottom: 5, borderRadius: 8 }}>
+              <Text style={{ fontSize: 13, color: open === i ? C.on : C.ink, fontWeight: "800" }}>TAG {i + 1}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {plan.days.map((day, index) => (
+        <View key={day.title} style={{ marginBottom: 8, borderWidth: 1, borderColor: C.line, borderRadius: 11, overflow: "hidden" }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === index }}
+            accessibilityLabel={"Tag " + (index + 1) + " " + day.title} onPress={() => setOpen(open === index ? -1 : index)}
+            style={{ flexDirection: "row", padding: 11, alignItems: "center", backgroundColor: C.bg }}>
+            <View style={{ height: 35, width: 35, borderRadius: 8, backgroundColor: C.lime, alignItems: "center", justifyContent: "center", marginRight: 9 }}>
+              <Text style={{ fontWeight: "900", color: C.on, fontSize: 18 }}>{index + 1}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.title, { marginBottom: 1 }]}>{day.title}</Text>
+              <Text style={s.small}>{day.time}</Text>
+            </View>
+            <Ionicons name={open === index ? "chevron-up" : "chevron-down"} size={20} color={C.lime} />
+          </Pressable>
+          {open === index ? (
+            <View style={{ padding: 12 }}>
+              {day.zones.length > 0 ? (
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
+                  <MuscleFigure zones={day.zones} />
+                  <MuscleFigure zones={day.zones} back />
+                </View>
+              ) : <View style={{ alignItems: "center", marginBottom: 10 }}><Ionicons name={day.icon} size={44} color={C.lime} /></View>}
+              {day.exercises.map(([name, dosage, cue], i) => (
+                <View key={name} style={[s.planRow, { alignItems: "flex-start" }]}>
+                  <Text style={{ color: C.lime, width: 18, fontWeight: "800", marginTop: 2 }}>{i + 1}</Text>
+                  <View style={{ flex: 1, paddingRight: 5 }}>
+                    <Text style={[s.p, { fontWeight: "700" }]}>{name}</Text>
+                    <Text style={{ fontSize: 12, lineHeight: 17, color: C.mute }}>{cue}</Text>
+                  </View>
+                  <Text style={[s.p, { maxWidth: 92, textAlign: "right", color: C.lime, fontWeight: "700" }]}>{dosage}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ))}
+      <Text style={[s.small, { marginTop: 7 }]}>{plan.recovery}</Text>
+      <Text style={[s.small, { marginTop: 8 }]}>Beginne mit 3–5 Minuten lockerem Aufwärmen. Pausiere zwischen Kraftsätzen 60–90 Sekunden und zwischen Ausdauerintervallen nach Bedarf. Starte mit weniger Sätzen, wenn du neu einsteigst. Höre bei Schmerzen, Schwindel oder Unwohlsein auf.</Text>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL("https://www.who.int/europe/news-room/fact-sheets/item/physical-activity")}>
+        <Text style={{ color: C.lime, fontSize: 12, marginTop: 8 }}>Allgemeine Bewegungsempfehlungen der WHO</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+const PLAN_CATEGORIES = [
+  { id: "home", title: "Zuhause", detail: "Ohne Geräte", icon: "home", existing: ["Ganzkörper für Einsteiger, ohne Geräte"], weeks: ["home-5"] },
+  { id: "women", title: "Für Frauen", detail: "Kraft & Wohlbefinden", icon: "heart", existing: [], weeks: ["women-week"] },
+  { id: "gym", title: "Ganzkörper im Gym", detail: "Gerätetraining", icon: "barbell", existing: ["Ganzkörper im Studio"], weeks: [] },
+  { id: "combat", title: "Kampfsport", detail: "Box-Fitness & Kondition", icon: "fitness", existing: ["Box-Fitness für zuhause"], weeks: [] },
+];
+
 function Plaene() {
-  const order = ["Ganzkörper im Studio", "Ganzkörper für Einsteiger, ohne Geräte", "Box-Fitness für zuhause"];
-  const sortedPlans = [...PLANS].sort((a, b) => {
-    const rank = title => order.includes(title) ? order.indexOf(title) : order.length;
-    return rank(a.title) - rank(b.title);
-  });
+  const [category, setCategory] = useState(null);
+  const chosen = PLAN_CATEGORIES.find(item => item.id === category);
+  const visiblePlans = chosen ? PLANS.filter(p => chosen.existing.includes(p.title)) : [];
+  const visibleWeeks = chosen ? WEEKLY_PLANS.filter(plan => chosen.weeks.includes(plan.id)) : [];
   return (
     <>
       <H2 a="GRATIS" b="PLÄNE" />
-      <Text style={[s.small, { marginBottom: 14 }]}>Wähle deinen Trainingsort und starte mit dem passenden Plan. Trainiere kontrolliert und in deinem Tempo.</Text>
-      {sortedPlans.map(p => {
+      <Text style={[s.small, { marginBottom: 14 }]}>Wähle deinen Trainingsbereich und starte in deinem eigenen Tempo.</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 8 }}>
+        {PLAN_CATEGORIES.map(item => (
+          <Pressable key={item.id} testID={"plan-kategorie-" + item.id} accessibilityRole="button"
+            accessibilityLabel={item.title} accessibilityState={{ selected: category === item.id }}
+            onPress={() => setCategory(item.id)}
+            style={({ pressed }) => ({ width: "48.5%", borderRadius: 14, backgroundColor: category === item.id ? C.lime : C.card,
+              borderColor: category === item.id ? C.lime : C.line, borderWidth: 1, padding: 13, marginBottom: 10, minHeight: 112, opacity: pressed ? 0.8 : 1 })}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
+              <Ionicons name={item.icon} size={27} color={category === item.id ? C.on : C.lime} />
+              <Ionicons name="chevron-forward" size={18} color={category === item.id ? C.on : C.mute} />
+            </View>
+            <Text style={{ color: category === item.id ? C.on : C.ink, fontWeight: "900", fontSize: 17 }}>{item.title}</Text>
+            <Text style={{ color: category === item.id ? C.on : C.mute, fontSize: 12, marginTop: 3 }}>{item.detail}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {chosen ? <Text style={[s.title, { marginBottom: 12 }]}>{chosen.title} · Trainingspläne</Text> : null}
+      {visiblePlans.map(p => {
         const visual = PLAN_VISUALS[p.title];
         return (
           <Card key={p.title}>
@@ -289,6 +416,8 @@ function Plaene() {
           </Card>
         );
       })}
+      {visibleWeeks.length > 0 ? <H2 a="DEIN" b="WOCHENPLAN" /> : null}
+      {visibleWeeks.map(plan => <WeeklyPlan key={plan.id} plan={plan} />)}
       <Text style={s.small}>Die Pläne sind allgemeine Vorschläge für gesunde Erwachsene. Bei Beschwerden oder Unsicherheit kläre das Training vorher ärztlich ab.</Text>
     </>
   );
