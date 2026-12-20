@@ -315,7 +315,7 @@ const pad = n => String(n).padStart(2, "0");
 const fmtTime = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
 const fmtDT = iso => { const d = new Date(iso); return fmt(d) + " " + fmtTime(d); };
 const KINDS = { pt: ["Personal Training", [60]], eb: ["Ernährungsberatung", [30, 60]], sv: ["Live Selbstverteidigung", [60]], box: ["Live Boxen", [60]] };
-const price = (k, m) => k === "pt" ? 50 : k === "eb" ? (m <= 30 ? 30 : 50) : 10;
+const price = (k, m) => k === "pt" ? 50 : k === "eb" ? (m <= 30 ? 30 : 50) : 5;
 const STATUS = { angefragt: "angefragt", bestaetigt: "bestätigt", abgesagt: "abgesagt" };
 const WISH = { wunsch: ["Wunsch", "star"], mag: ["Mag ich", "thumbs-up"], nicht: ["Mag ich nicht", "thumbs-down"] };
 const RED = "#ff5a4d";
