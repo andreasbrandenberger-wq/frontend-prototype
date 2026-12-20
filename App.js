@@ -219,6 +219,20 @@ function MuscleFigure({ zones, back }) {
 
 const WEEKLY_PLANS = [
   {
+    id: "kids-play", title: "Bewegung & Spiel für Kinder", label: "Ab 5 Jahren · Ohne Geräte · Spielerisch",
+    description: "Drei kurze Bewegungseinheiten für Kinder im Primarschulalter, gemeinsam mit einer erwachsenen Person. Spass, Koordination und Selbstvertrauen stehen im Vordergrund. Die Aufgaben dürfen jederzeit vereinfacht werden.",
+    childPlan: true,
+    days: [
+      { title: "Tierbewegungen & Balance", time: "10–15 Min.", icon: "paw", zones: [],
+        exercises: [["Tierparade", "2 Min.", "Wie ein Bär auf allen vieren oder wie ein Pinguin watscheln."], ["Flamingo-Balance", "2 × 10 Sek. je Bein", "Ein Bein heben, bei Bedarf an einer Wand festhalten."], ["Frosch-Kniebeugen", "5–8 ×", "Wie ein Frosch in die Hocke gehen und wieder aufstehen. Kein Sprung nötig."], ["Spiegelspiel", "2 Min.", "Eine Person macht langsame Bewegungen vor, die andere macht sie nach."], ["Ruhig auslaufen", "2 Min.", "Locker gehen und etwas trinken."]] },
+      { title: "Koordination & Reaktion", time: "10–15 Min.", icon: "walk", zones: [],
+        exercises: [["Ampelspiel", "3 Min.", "Grün: gehen, Gelb: langsam, Rot: stehen bleiben."], ["Linienlauf", "2 Min.", "Auf einer gedachten Linie vorwärts gehen, mit Platz rundherum."], ["Rechts-links-Spiel", "2 Min.", "Abwechselnd die rechte und linke Hand oder den Fuss bewegen."], ["Schattenboxen ohne Kontakt", "3 × 20 Sek.", "Locker in die Luft bewegen, Abstand halten. Keine Partner- oder Kopftreffer."], ["Schultern ausschütteln", "1–2 Min.", "Locker werden und ruhig atmen."]] },
+      { title: "Mut, Bewegung & Ruhe", time: "10–15 Min.", icon: "happy", zones: [],
+        exercises: [["Wunschbewegung", "2 Min.", "Das Kind entscheidet, wie es sich bewegen möchte."], ["Wandstütz", "5–8 ×", "Hände an die Wand, langsam beugen und wieder strecken."], ["Schritt-Parcours", "3 Min.", "Über gedachte Linien steigen und um freie Stellen herumgehen."], ["Stopp-Spiel", "2 Min.", "Deutlich Stopp sagen, Abstand halten und Hilfe holen üben."], ["Entspannen", "2 Min.", "Bequem hinsetzen und gemeinsam ruhig atmen."]] },
+    ],
+    recovery: "Zwischen den Einheiten gern frei spielen, spazieren oder sich ausruhen. Kein Leistungsdruck, keine Zusatzgewichte und kein Körperkontakt beim Boxspiel. Wasserpausen jederzeit.",
+  },
+  {
     id: "home-5", title: "5-Tage-Plan für zuhause", label: "Ohne Geräte · Kraft & Kondition",
     description: "Fünf abwechslungsreiche Einheiten von etwa 15–30 Minuten. Samstag und Sonntag sind frei für Erholung oder lockere Bewegung.",
     days: [
@@ -258,6 +272,97 @@ const WEEKLY_PLANS = [
   },
 ];
 
+// Originale, abstrahierte Bewegungspiktogramme. Jede Figur zeigt nur eine
+// beispielhafte Position, nicht den vollständigen Bewegungsablauf.
+const KIDS_EXERCISES = [
+  { name: "Marschieren", dose: "30 Sek.", cue: "Arme locker mitschwingen.", pose: "march", group: "In Bewegung kommen" },
+  { name: "Sternschritte", dose: "6–10 ×", cue: "Seitlich treten, Arme heben, zurück.", pose: "star" },
+  { name: "Armkreisen", dose: "5 je Richtung", cue: "Kleine, lockere Kreise.", pose: "arms" },
+  { name: "Seitwärtsschritte", dose: "30 Sek.", cue: "Hin und zurück gehen.", pose: "side" },
+  { name: "Knieheben", dose: "5 je Seite", cue: "Abwechselnd, nicht hüpfen.", pose: "march" },
+  { name: "Frosch-Kniebeugen", dose: "5–8 ×", cue: "Füsse bleiben am Boden.", pose: "squat", group: "Kraft spielerisch" },
+  { name: "Wandliegestütz", dose: "5–8 ×", cue: "An die Wand lehnen und wegdrücken.", pose: "wall" },
+  { name: "Wadenheben", dose: "6–10 ×", cue: "An der Wand festhalten, Fersen heben.", pose: "tiptoe" },
+  { name: "Gesässbrücke", dose: "5–8 ×", cue: "Auf dem Rücken, Hüfte langsam anheben.", pose: "bridge" },
+  { name: "Bärenlauf", dose: "10–15 Sek.", cue: "Auf Händen und Füssen, langsam.", pose: "bear" },
+  { name: "Flamingo", dose: "10 Sek. je Seite", cue: "Ein Bein heben, bei Bedarf festhalten.", pose: "balance", group: "Gleichgewicht & Koordination" },
+  { name: "Linienlauf", dose: "30 Sek.", cue: "Auf einer gedachten Linie gehen.", pose: "line" },
+  { name: "Diagonalstrecken", dose: "4 je Seite", cue: "Im Vierfüssler ein Arm und Gegenbein.", pose: "bird" },
+  { name: "Kreuz-Tippen", dose: "5 je Seite", cue: "Hand zum gegenüberliegenden Knie.", pose: "cross" },
+  { name: "Schattenboxen", dose: "20 Sek.", cue: "Nur in die freie Luft, ohne Kontakt.", pose: "box" },
+  { name: "Stopp-Spiel", dose: "3 ×", cue: "Hand zeigen, Stopp sagen, Abstand.", pose: "stop", group: "Mut & Ruhe" },
+  { name: "Katzenbuckel", dose: "5 ×", cue: "Auf allen vieren Rücken sanft runden.", pose: "cat" },
+  { name: "Stern-Streckung", dose: "10 Sek.", cue: "Arme und Beine locker strecken.", pose: "star" },
+  { name: "Schulterkreisen", dose: "5 je Richtung", cue: "Schultern langsam kreisen.", pose: "arms" },
+  { name: "Ruhige Atmung", dose: "5 Atemzüge", cue: "Bequem sitzen, ruhig atmen.", pose: "sit" },
+];
+
+const KIDS_POSES = {
+  // Kopf, Schultern, Hüfte, Ellbogen, Hände, Knie und Füsse.
+  march: [[49,12],[48,27],[48,53],[30,39],[65,35],[22,30],[73,48],[32,70],[65,58],[30,90],[77,75]],
+  star: [[49,12],[49,27],[49,53],[29,16],[69,16],[13,6],[85,6],[33,71],[65,71],[20,90],[78,90]],
+  arms: [[49,12],[49,27],[49,53],[29,28],[69,28],[10,28],[88,28],[43,72],[55,72],[39,90],[59,90]],
+  side: [[49,12],[49,27],[49,53],[32,38],[66,38],[22,46],[76,46],[32,71],[62,73],[16,89],[67,90]],
+  squat: [[57,17],[53,31],[38,55],[70,34],[67,40],[86,32],[84,42],[62,62],[60,67],[59,89],[70,89]],
+  wall: [[70,16],[61,30],[44,55],[79,38],[80,34],[92,42],[92,32],[29,73],[34,73],[18,90],[22,90]], 
+  tiptoe: [[49,12],[49,27],[49,53],[65,31],[33,38],[88,32],[29,52],[43,72],[55,72],[43,86],[55,86]],
+  bridge: [[14,78],[28,74],[53,53],[22,83],[26,85],[40,85],[41,86],[76,53],[78,59],[91,86],[89,86]],
+  bear: [[77,47],[63,54],[30,48],[70,68],[59,72],[73,89],[64,89],[16,61],[22,63],[12,88],[26,88]],
+  balance: [[49,12],[49,27],[49,53],[31,37],[66,37],[18,42],[80,42],[46,73],[70,63],[44,90],[54,80]],
+  line: [[49,12],[49,27],[49,53],[34,34],[64,34],[19,39],[79,39],[46,72],[54,70],[48,91],[54,84]],
+  bird: [[73,45],[63,51],[35,56],[71,70],[79,49],[73,89],[96,48],[31,73],[19,52],[45,88],[5,48]],
+  cross: [[49,12],[49,27],[49,53],[39,43],[65,38],[67,59],[74,45],[41,73],[66,58],[39,90],[72,73]],
+  box: [[46,12],[48,27],[45,53],[64,35],[34,38],[85,32],[45,21],[31,72],[64,72],[20,90],[75,90]],
+  stop: [[49,12],[49,27],[49,53],[66,37],[34,35],[72,19],[28,49],[40,73],[58,73],[32,90],[67,90]],
+  cat: [[76,61],[65,54],[32,52],[67,70],[60,72],[71,89],[62,89],[24,72],[36,72],[16,88],[40,88]],
+  sit: [[49,17],[49,32],[49,62],[35,45],[63,45],[25,70],[73,70],[26,76],[73,76],[47,88],[51,88]]
+};
+
+function KidsFigure({ pose }) {
+  const points = KIDS_POSES[pose] || KIDS_POSES.star;
+  const bone = (a,b,key) => {
+    const [x1,y1]=points[a], [x2,y2]=points[b];
+    const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy);
+    return <View key={key} style={{position:"absolute",left:(x1+x2-len)/2,top:(y1+y2-5)/2,width:len,height:5,borderRadius:4,backgroundColor:C.lime,transform:[{rotate:Math.atan2(dy,dx)*180/Math.PI+"deg"}]}}/>;
+  };
+  return <View accessible={false} style={{alignSelf:"center",width:100,height:98,position:"relative",overflow:"hidden"}}>
+    <View style={{position:"absolute",left:8,right:8,top:91,height:2,backgroundColor:C.line}}/>
+    {pose==="wall"&&<View style={{position:"absolute",left:94,top:13,height:78,width:3,backgroundColor:C.mute}}/>}
+    {[[1,2],[1,3],[3,5],[1,4],[4,6],[2,7],[7,9],[2,8],[8,10],[0,1]].map(([a,b],i)=>bone(a,b,i))}
+    <View style={{position:"absolute",left:points[0][0]-8,top:points[0][1]-8,width:16,height:16,borderRadius:8,backgroundColor:"#efc69f",borderWidth:1,borderColor:C.bg}}/>
+  </View>;
+}
+
+function KidsExerciseCards() {
+  const [done,setDone]=useState([]);
+  return <Card>
+    <Text style={s.kicker}>BEWEGUNGSSPIELE · AB 5 JAHREN</Text>
+    <Text style={s.title}>20 Übungen zum Ausprobieren</Text>
+    <Text style={s.small}>Für alle Kinder. Wählt gemeinsam 4–6 Übungen aus. Die Figuren zeigen eine beispielhafte Haltung. Spass und Bewegung zählen, nicht die Anzahl. Abhaken ist freiwillig.</Text>
+    <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:12,marginBottom:6}}>
+      <Text style={{color:C.lime,fontWeight:"800"}}>{done.length} von 20 ausprobiert</Text>
+      {done.length>0&&<Pressable accessibilityRole="button" onPress={()=>setDone([])}><Text style={{color:C.mute,fontSize:12}}>Zurücksetzen</Text></Pressable>}
+    </View>
+    <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between"}}>
+      {KIDS_EXERCISES.map((ex,i)=><View key={ex.name} style={{width:ex.group?"100%":"48.5%"}}>
+        {ex.group&&<Text style={[s.kicker,{marginTop:14,marginBottom:7}]}>{ex.group.toUpperCase()}</Text>}
+        <View style={{borderWidth:1,borderColor:done.includes(i)?C.lime:C.line,borderRadius:12,backgroundColor:C.bg,padding:9,marginBottom:8}}>
+          <Text style={{color:C.mute,fontSize:11,fontWeight:"700"}}>ÜBUNG {i+1}</Text>
+          <KidsFigure pose={ex.pose}/>
+          <Text style={{color:C.ink,fontWeight:"800",fontSize:15}}>{ex.name}</Text>
+          <Text style={{color:C.lime,fontWeight:"700",fontSize:13,marginVertical:4}}>{ex.dose}</Text>
+          <Text style={{color:C.mute,fontSize:12,lineHeight:17}}>{ex.cue}</Text>
+          <Pressable accessibilityRole="checkbox" accessibilityLabel={ex.name+" ausprobiert"} accessibilityState={{checked:done.includes(i)}} onPress={()=>setDone(old=>old.includes(i)?old.filter(x=>x!==i):[...old,i])} style={{flexDirection:"row",alignItems:"center",marginTop:8,paddingVertical:6}}>
+            <Ionicons name={done.includes(i)?"checkmark-circle":"ellipse-outline"} color={C.lime} size={21}/>
+            <Text style={{color:C.ink,fontSize:12,marginLeft:5}}>Ausprobiert</Text>
+          </Pressable>
+        </View>
+      </View>)}
+    </View>
+    <Text style={s.small}>Mit Aufsicht, in sicherer Umgebung, ohne Zusatzgewichte, ohne Körperkontakt und ohne Zeitdruck. Pausen, Trinken und freies Spielen gehören dazu.</Text>
+  </Card>;
+}
+
 function WeeklyPlan({ plan }) {
   const [open, setOpen] = useState(0);
   return (
@@ -268,10 +373,10 @@ function WeeklyPlan({ plan }) {
         <Text style={s.small}>{plan.description}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
           {plan.days.map((d, i) => (
-            <Pressable key={d.title} accessibilityRole="button" accessibilityLabel={"Tag " + (i + 1) + ": " + d.title}
+            <Pressable key={d.title} accessibilityRole="button" accessibilityLabel={(plan.childPlan ? "Einheit " : "Tag ") + (i + 1) + ": " + d.title}
               accessibilityState={{ selected: open === i }} onPress={() => setOpen(open === i ? -1 : i)}
               style={{ backgroundColor: open === i ? C.lime : C.card, borderColor: C.line, borderWidth: 1, paddingVertical: 8, paddingHorizontal: 10, marginRight: 5, marginBottom: 5, borderRadius: 8 }}>
-              <Text style={{ fontSize: 13, color: open === i ? C.on : C.ink, fontWeight: "800" }}>TAG {i + 1}</Text>
+              <Text style={{ fontSize: 13, color: open === i ? C.on : C.ink, fontWeight: "800" }}>{plan.childPlan ? "EINHEIT" : "TAG"} {i + 1}</Text>
             </Pressable>
           ))}
         </View>
@@ -279,7 +384,7 @@ function WeeklyPlan({ plan }) {
       {plan.days.map((day, index) => (
         <View key={day.title} style={{ marginBottom: 8, borderWidth: 1, borderColor: C.line, borderRadius: 11, overflow: "hidden" }}>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === index }}
-            accessibilityLabel={"Tag " + (index + 1) + " " + day.title} onPress={() => setOpen(open === index ? -1 : index)}
+            accessibilityLabel={(plan.childPlan ? "Einheit " : "Tag ") + (index + 1) + " " + day.title} onPress={() => setOpen(open === index ? -1 : index)}
             style={{ flexDirection: "row", padding: 11, alignItems: "center", backgroundColor: C.bg }}>
             <View style={{ height: 35, width: 35, borderRadius: 8, backgroundColor: C.lime, alignItems: "center", justifyContent: "center", marginRight: 9 }}>
               <Text style={{ fontWeight: "900", color: C.on, fontSize: 18 }}>{index + 1}</Text>
@@ -313,7 +418,7 @@ function WeeklyPlan({ plan }) {
         </View>
       ))}
       <Text style={[s.small, { marginTop: 7 }]}>{plan.recovery}</Text>
-      <Text style={[s.small, { marginTop: 8 }]}>Beginne mit 3–5 Minuten lockerem Aufwärmen. Pausiere zwischen Kraftsätzen 60–90 Sekunden und zwischen Ausdauerintervallen nach Bedarf. Starte mit weniger Sätzen, wenn du neu einsteigst. Höre bei Schmerzen, Schwindel oder Unwohlsein auf.</Text>
+      <Text style={[s.small, { marginTop: 8 }]}>{plan.childPlan ? "Eine erwachsene Person bleibt dabei. Beginnt locker, schafft genügend freien Platz und macht jederzeit Pausen. Bei Schmerzen, Schwindel oder Unwohlsein sofort aufhören." : "Beginne mit 3–5 Minuten lockerem Aufwärmen. Pausiere zwischen Kraftsätzen 60–90 Sekunden und zwischen Ausdauerintervallen nach Bedarf. Starte mit weniger Sätzen, wenn du neu einsteigst. Höre bei Schmerzen, Schwindel oder Unwohlsein auf."}</Text>
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL("https://www.who.int/europe/news-room/fact-sheets/item/physical-activity")}>
         <Text style={{ color: C.lime, fontSize: 12, marginTop: 8 }}>Allgemeine Bewegungsempfehlungen der WHO</Text>
       </Pressable>
@@ -322,6 +427,7 @@ function WeeklyPlan({ plan }) {
 }
 
 const PLAN_CATEGORIES = [
+  { id: "kids", title: "Für Kinder", detail: "Spiel, Koordination & Selbstvertrauen · ab 5 Jahren", icon: "happy", existing: [], weeks: ["kids-play"] },
   { id: "home", title: "Zuhause", detail: "Ohne Geräte", icon: "home", existing: ["Ganzkörper für Einsteiger, ohne Geräte"], weeks: ["home-5"] },
   { id: "women", title: "Für Frauen", detail: "Kraft & Wohlbefinden", icon: "heart", existing: [], weeks: ["women-week"] },
   { id: "gym", title: "Ganzkörper im Gym", detail: "Gerätetraining", icon: "barbell", existing: ["Ganzkörper im Studio"], weeks: [] },
@@ -342,7 +448,7 @@ function Plaene() {
           <Pressable key={item.id} testID={"plan-kategorie-" + item.id} accessibilityRole="button"
             accessibilityLabel={item.title} accessibilityState={{ selected: category === item.id }}
             onPress={() => setCategory(item.id)}
-            style={({ pressed }) => ({ width: "48.5%", borderRadius: 14, backgroundColor: category === item.id ? C.lime : C.card,
+            style={({ pressed }) => ({ width: item.id === "kids" ? "100%" : "48.5%", borderRadius: 14, backgroundColor: category === item.id ? C.lime : C.card,
               borderColor: category === item.id ? C.lime : C.line, borderWidth: 1, padding: 13, marginBottom: 10, minHeight: 112, opacity: pressed ? 0.8 : 1 })}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 9 }}>
               <Ionicons name={item.icon} size={27} color={category === item.id ? C.on : C.lime} />
@@ -417,6 +523,7 @@ function Plaene() {
         );
       })}
       {visibleWeeks.length > 0 ? <H2 a="DEIN" b="WOCHENPLAN" /> : null}
+      {category === "kids" ? <KidsExerciseCards /> : null}
       {visibleWeeks.map(plan => <WeeklyPlan key={plan.id} plan={plan} />)}
       <Text style={s.small}>Die Pläne sind allgemeine Vorschläge für gesunde Erwachsene. Bei Beschwerden oder Unsicherheit kläre das Training vorher ärztlich ab.</Text>
     </>
