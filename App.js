@@ -155,23 +155,140 @@ function Artikel() {
   );
 }
 
+const PLAN_VISUALS = {
+  "Ganzkörper im Studio": {
+    title: "Ganzkörper im Studio", icon: "barbell", type: "Krafttraining · Geräte",
+    focus: ["Brust", "Rücken", "Schultern", "Beine", "Rumpf"],
+    rows: ["Beine · Gesäss", "Brust · Trizeps", "Rücken · Bizeps", "Rücken · Bizeps", "Schultern · Trizeps", "Rumpf"],
+    zones: ["chest", "back", "shoulders", "arms", "core", "legs"],
+    rhythm: "2–3 Trainingstage pro Woche · je mindestens 1 Ruhetag dazwischen",
+  },
+  "Ganzkörper für Einsteiger, ohne Geräte": {
+    title: "Zuhause ohne Geräte", icon: "home", type: "Ganzkörper · Einsteiger",
+    focus: ["Beine", "Brust", "Rücken", "Rumpf"],
+    rows: ["Beine · Gesäss", "Brust · Trizeps", "Beine · Gleichgewicht", "Rücken · Gesäss", "Rumpf"],
+    zones: ["chest", "back", "arms", "core", "legs"],
+    rhythm: "2–3 Trainingstage pro Woche · je mindestens 1 Ruhetag dazwischen",
+  },
+  "Box-Fitness für zuhause": {
+    title: "Boxtraining zuhause", icon: "fitness", type: "Technik · Ausdauer · Koordination",
+    focus: ["Schultern", "Arme", "Rumpf", "Beine"],
+    rows: ["Aufwärmen · Kreislauf", "Schultern · Arme", "Beine · Rumpf", "Fussarbeit · Koordination", "Rumpf · Kondition", "Locker auslaufen"],
+    zones: ["shoulders", "arms", "core", "legs"],
+    rhythm: "6 Runden × 2 Min. · 1 Min. Pause zwischen den Runden",
+  },
+};
+
+// Abstrahierte Körpergrafik: hervorgehobene Bereiche zeigen den Trainingsfokus,
+// keine anatomische Detaildarstellung. Keine externen Bilder oder Abhängigkeiten.
+function MuscleFigure({ zones, back }) {
+  const base = "#43483c";
+  const color = zone => zones.includes(zone) ? C.lime : base;
+  const part = (key, x, y, w, h, tint, radius, deg = 0) => (
+    <View key={key} style={{ position: "absolute", left: x, top: y, width: w, height: h, backgroundColor: tint,
+      borderRadius: radius, transform: [{ rotate: deg + "deg" }] }} />
+  );
+  return (
+    <View accessible={false} style={{ alignItems: "center", marginHorizontal: 3 }}>
+      <View style={{ width: 76, height: 130, position: "relative" }}>
+        {part("head", 29, 1, 18, 20, base, 9)}
+        {part("neck", 33, 18, 10, 10, base, 3)}
+        {part("arm1a", 7, 39, 12, 26, color("arms"), 6, 12)}
+        {part("arm2a", 57, 39, 12, 26, color("arms"), 6, -12)}
+        {part("arm1b", 4, 63, 10, 22, color("arms"), 5, 7)}
+        {part("arm2b", 62, 63, 10, 22, color("arms"), 5, -7)}
+        {part("shoulder1", 13, 26, 15, 16, color("shoulders"), 8, -12)}
+        {part("shoulder2", 48, 26, 15, 16, color("shoulders"), 8, 12)}
+        {part("torso", 24, 26, 28, 46, base, 9)}
+        {part("upper1", 24, 27, 13, 19, color(back ? "back" : "chest"), 5, -8)}
+        {part("upper2", 39, 27, 13, 19, color(back ? "back" : "chest"), 5, 8)}
+        {part("core1", 28, 48, 9, 19, color(back ? "back" : "core"), 4)}
+        {part("core2", 39, 48, 9, 19, color(back ? "back" : "core"), 4)}
+        {part("hip", 24, 66, 28, 14, color("legs"), 6)}
+        {part("thigh1", 23, 77, 14, 27, color("legs"), 6, 1)}
+        {part("thigh2", 39, 77, 14, 27, color("legs"), 6, -1)}
+        {part("calf1", 23, 102, 12, 23, color("legs"), 5)}
+        {part("calf2", 41, 102, 12, 23, color("legs"), 5)}
+        {part("foot1", 18, 124, 17, 5, base, 3)}
+        {part("foot2", 41, 124, 17, 5, base, 3)}
+      </View>
+      <Text style={{ color: C.mute, fontSize: 10, fontWeight: "700" }}>{back ? "HINTEN" : "VORNE"}</Text>
+    </View>
+  );
+}
+
 function Plaene() {
+  const order = ["Ganzkörper im Studio", "Ganzkörper für Einsteiger, ohne Geräte", "Box-Fitness für zuhause"];
+  const sortedPlans = [...PLANS].sort((a, b) => {
+    const rank = title => order.includes(title) ? order.indexOf(title) : order.length;
+    return rank(a.title) - rank(b.title);
+  });
   return (
     <>
       <H2 a="GRATIS" b="PLÄNE" />
-      {PLANS.map(p => (
-        <Card key={p.title}>
-          <Text style={s.title}>{p.title}</Text>
-          <Text style={[s.small, { marginBottom: 10 }]}>{p.sub}</Text>
-          {p.rows.map(([n, v]) => (
-            <View key={n} style={s.planRow}>
-              <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{n}</Text>
-              <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{v}</Text>
+      <Text style={[s.small, { marginBottom: 14 }]}>Wähle deinen Trainingsort und starte mit dem passenden Plan. Trainiere kontrolliert und in deinem Tempo.</Text>
+      {sortedPlans.map(p => {
+        const visual = PLAN_VISUALS[p.title];
+        return (
+          <Card key={p.title}>
+            {visual ? (
+              <View style={{ backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, marginBottom: 14 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 9 }}>
+                  <Ionicons name={visual.icon} size={22} color={C.lime} style={{ marginRight: 8 }} />
+                  <Text style={[s.kicker, { flex: 1 }]}>{visual.type.toUpperCase()}</Text>
+                </View>
+                <Text style={{ color: C.ink, fontSize: 22, fontWeight: "900", marginBottom: 8 }}>{visual.title}</Text>
+                <Text style={s.small}>{p.sub}</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+                  <View style={{ flexDirection: "row", marginRight: 9, marginBottom: 8 }}>
+                    <MuscleFigure zones={visual.zones} />
+                    <MuscleFigure zones={visual.zones} back />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 103, marginBottom: 8 }}>
+                    <Text style={[s.kicker, { marginBottom: 5 }]}>TRAININGSFOKUS</Text>
+                    {visual.focus.map(group => (
+                      <View key={group} style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                        <View style={{ width: 7, height: 7, backgroundColor: C.lime, borderRadius: 4, marginRight: 6 }} />
+                        <Text style={{ color: C.ink, fontSize: 13, flex: 1 }}>{group}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+                <Text style={{ color: C.mute, fontSize: 11, marginBottom: 10 }}>Schematische Muskelgruppen · Limette = Trainingsfokus</Text>
+                <View style={{ borderTopColor: C.line, borderTopWidth: 1, paddingTop: 9, flexDirection: "row", alignItems: "center" }}>
+                  <Ionicons name="calendar" size={17} color={C.lime} style={{ marginRight: 7 }} />
+                  <Text style={[s.small, { flex: 1 }]}>{visual.rhythm}</Text>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={s.title}>{p.title}</Text>
+                <Text style={[s.small, { marginBottom: 10 }]}>{p.sub}</Text>
+              </>
+            )}
+            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
+              <Text style={s.kicker}>ÜBUNG</Text>
+              <Text style={s.kicker}>{p.title === "Box-Fitness für zuhause" ? "DAUER" : "SÄTZE × WDH."}</Text>
             </View>
-          ))}
-          <Text style={[s.small, { marginTop: 10 }]}>{p.note}</Text>
-        </Card>
-      ))}
+            {p.rows.map(([n, v], i) => (
+              <View key={n} style={[s.planRow, { alignItems: "center" }]}>
+                <View style={{ width: 24, height: 24, borderWidth: 1, borderColor: C.line, borderRadius: 8, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
+                  <Text style={{ color: C.lime, fontSize: 12, fontWeight: "800" }}>{i + 1}</Text>
+                </View>
+                <View style={{ flex: 1, paddingRight: 7 }}>
+                  <Text style={s.p}>{n}</Text>
+                  {visual?.rows[i] ? <Text style={{ color: C.mute, fontSize: 12, lineHeight: 17 }}>{visual.rows[i]}</Text> : null}
+                </View>
+                <Text style={[s.p, { color: C.lime, fontWeight: "700", maxWidth: 94, textAlign: "right" }]}>{v}</Text>
+              </View>
+            ))}
+            <View style={{ marginTop: 8, flexDirection: "row", alignItems: "flex-start" }}>
+              <Ionicons name="information-circle" size={18} color={C.lime} style={{ marginRight: 7, marginTop: 2 }} />
+              <Text style={[s.small, { flex: 1 }]}>{p.note}</Text>
+            </View>
+          </Card>
+        );
+      })}
       <Text style={s.small}>Die Pläne sind allgemeine Vorschläge für gesunde Erwachsene. Bei Beschwerden oder Unsicherheit kläre das Training vorher ärztlich ab.</Text>
     </>
   );
@@ -315,7 +432,7 @@ const pad = n => String(n).padStart(2, "0");
 const fmtTime = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
 const fmtDT = iso => { const d = new Date(iso); return fmt(d) + " " + fmtTime(d); };
 const KINDS = { pt: ["Personal Training", [60]], eb: ["Ernährungsberatung", [30, 60]], sv: ["Live Selbstverteidigung", [60]], box: ["Live Boxen", [60]] };
-const price = (k, m) => k === "pt" ? 50 : k === "eb" ? (m <= 30 ? 30 : 50) : 5;
+const price = (k, m) => k === "pt" ? 40 : k === "eb" ? (m <= 30 ? 30 : 50) : 5;
 const STATUS = { angefragt: "angefragt", bestaetigt: "bestätigt", abgesagt: "abgesagt" };
 const WISH = { wunsch: ["Wunsch", "star"], mag: ["Mag ich", "thumbs-up"], nicht: ["Mag ich nicht", "thumbs-down"] };
 const RED = "#ff5a4d";
