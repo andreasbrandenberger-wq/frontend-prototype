@@ -311,50 +311,385 @@ const AUTH_ERR = [["Invalid login credentials", "E-Mail oder Passwort stimmt nic
   ["rate limit", "Zu viele Versuche. Warte ein paar Minuten und versuch es nochmals."], ["invalid", "Die E-Mail-Adresse ist nicht gültig."]];
 const authMsg = e => { const m = (e && e.message) || ""; const hit = AUTH_ERR.find(([k]) => m.toLowerCase().includes(k.toLowerCase())); return hit ? hit[1] : "Das hat nicht geklappt. Versuch es nochmals."; };
 
-function Kunden() {
-  const [list, setList] = useState(null), [food, setFood] = useState([]), [open, setOpen] = useState(null), [err, setErr] = useState("");
-  const today = dayKey(new Date());
+const pad = n => String(n).padStart(2, "0");
+const fmtTime = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
+const fmtDT = iso => { const d = new Date(iso); return fmt(d) + " " + fmtTime(d); };
+const KINDS = { pt: ["Personal Training", [60]], eb: ["Ernährungsberatung", [30, 60]], sv: ["Live Selbstverteidigung", [60]], box: ["Live Boxen", [60]] };
+const price = (k, m) => k === "pt" ? 50 : k === "eb" ? (m <= 30 ? 30 : 50) : 10;
+const STATUS = { angefragt: "angefragt", bestaetigt: "bestätigt", abgesagt: "abgesagt" };
+const WISH = { wunsch: ["Wunsch", "star"], mag: ["Mag ich", "thumbs-up"], nicht: ["Mag ich nicht", "thumbs-down"] };
+const RED = "#ff5a4d";
+
+function Chips({ options, value, onChange, testID }) {
+  return (
+    <View style={s.chips}>
+      {options.map(([v, l]) => (
+        <Pressable key={v} testID={testID + "-" + v} accessibilityRole="button" accessibilityLabel={l} accessibilityState={{ selected: value === v }}
+          onPress={() => onChange(v)} style={[s.chip, value === v && s.chipOn]}>
+          <Text style={[s.chipText, value === v && { color: C.on }]}>{l}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+const IconBtn = ({ icon, label, onPress, testID }) => (
+  <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={s.iconBtn}>
+    <Ionicons name={icon} size={18} color={C.mute} />
+  </Pressable>
+);
+const Err = ({ t }) => t ? <Text style={[s.small, { color: RED, marginTop: 8 }]}>{t}</Text> : null;
+const Field = ({ label, ...p }) => (
+  <View style={{ flex: 1 }}>
+    {label ? <Text style={s.label}>{label}</Text> : null}
+    <TextInput style={s.input} placeholderTextColor={C.mute} {...p} />
+  </View>
+);
+
+function useRows(table, uid, cols, orderCol, asc) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
   const load = async () => {
-    const a = await supabase.from("profiles").select("id,name,active,kcal_goal").eq("role", "client").order("name");
-    const b = await supabase.from("food_entries").select("id,user_id,name,kcal,protein,carbs,fat").eq("day", today).order("created_at");
-    if (a.error || b.error) return setErr("Die Kundenliste konnte nicht geladen werden.");
-    setErr(""); setList(a.data || []); setFood(b.data || []);
+    const { data, error } = await supabase.from(table).select(cols).eq("user_id", uid).order(orderCol, { ascending: asc });
+    if (error) { setErr("Laden hat nicht geklappt."); setRows([]); } else { setErr(""); setRows(data || []); }
   };
-  useEffect(() => { load(); }, []);
-  const toggle = async c => {
-    const { error } = await supabase.from("profiles").update({ active: !c.active }).eq("id", c.id);
+  useEffect(() => { if (uid) load(); }, [uid]);
+  return [rows, load, err, setErr];
+}
+
+function Wuensche({ uid, trainer }) {
+  const [rows, load, err, setErr] = useRows("wishes", uid, "id,kind,text,progress", "created_at", true);
+  const [kind, setKind] = useState("wunsch"), [text, setText] = useState("");
+  const add = async () => {
+    const t = text.trim();
+    if (!t) return setErr("Bitte schreib zuerst etwas auf.");
+    const { error } = await supabase.from("wishes").insert({ user_id: uid, kind, text: t.slice(0, 200) });
+    if (error) return setErr("Speichern hat nicht geklappt.");
+    setText(""); load();
+  };
+  const step = async (w, d) => {
+    const { error } = await supabase.from("wishes").update({ progress: Math.max(0, Math.min(100, w.progress + d)) }).eq("id", w.id);
+    if (error) setErr("Speichern hat nicht geklappt."); else load();
+  };
+  const del = async w => {
+    const { error } = await supabase.from("wishes").delete().eq("id", w.id);
+    if (error) setErr("Löschen hat nicht geklappt."); else load();
+  };
+  return (
+    <Card>
+      <Text style={s.title}>Wunschzettel</Text>
+      <Text style={s.small}>{trainer ? "Ziele, Vorlieben und Abneigungen. Mit Plus und Minus setzt du den Fortschritt." : "Schreib auf, was du erreichen willst, was du gern machst und was nicht. Andy richtet dein Training danach aus."}</Text>
+      {rows === null ? <Text style={[s.small, { marginTop: 8 }]}>Wird geladen …</Text> : rows.length === 0 ? <Text style={[s.small, { marginTop: 8 }]}>Noch keine Einträge.</Text> : rows.map(w => (
+        <View key={w.id} style={s.listRow}>
+          <Ionicons name={WISH[w.kind][1]} size={18} color={C.lime} style={{ marginRight: 10, marginTop: 3 }} />
+          <View style={{ flex: 1, paddingRight: 6 }}>
+            <Text style={s.p}>{w.text}</Text>
+            <Text style={s.small}>{WISH[w.kind][0]}{w.kind === "wunsch" ? " · " + w.progress + " % erreicht" : ""}</Text>
+            {w.kind === "wunsch" ? <View style={s.bar}><View style={[s.barFill, { width: w.progress + "%" }]} /></View> : null}
+          </View>
+          {trainer && w.kind === "wunsch" ? <><IconBtn testID={"wunsch-minus-" + w.id} icon="remove" label="Fortschritt verringern" onPress={() => step(w, -25)} /><IconBtn testID={"wunsch-plus-" + w.id} icon="add" label="Fortschritt erhöhen" onPress={() => step(w, 25)} /></> : null}
+          <IconBtn testID={"wunsch-loeschen-" + w.id} icon="trash" label={"Eintrag " + w.text + " löschen"} onPress={() => del(w)} />
+        </View>
+      ))}
+      <View style={{ height: 12 }} />
+      <Chips testID="wunsch-art" value={kind} onChange={setKind} options={Object.entries(WISH).map(([k, v]) => [k, v[0]])} />
+      <Field testID="wunsch-text" value={text} onChangeText={setText} placeholder={kind === "wunsch" ? "z. B. 5 kg leichter bis Sommer" : kind === "mag" ? "z. B. Boxen, Übungen mit Musik" : "z. B. Joggen, Burpees"} />
+      <Err t={err} />
+      <View style={{ height: 10 }} />
+      <Btn testID="wunsch-speichern" small icon="add-circle" label="Hinzufügen" onPress={add} />
+    </Card>
+  );
+}
+
+const NOEX = { name: "", sets: "", reps: "", kg: "" };
+function KundenPlaene({ uid, trainer }) {
+  const [rows, load, err, setErr] = useRows("plans", uid, "id,title,day,exercises", "created_at", true);
+  const [title, setTitle] = useState(""), [day, setDay] = useState(""), [ex, setEx] = useState([]), [e, setE] = useState(NOEX);
+  const addEx = () => {
+    if (!e.name.trim()) return setErr("Bitte gib den Namen der Übung ein.");
+    setErr(""); setEx([...ex, { name: e.name.trim().slice(0, 60), sets: e.sets.trim().slice(0, 10), reps: e.reps.trim().slice(0, 15), kg: e.kg.trim().slice(0, 10) }]); setE(NOEX);
+  };
+  const save = async () => {
+    if (!title.trim()) return setErr("Bitte gib dem Plan einen Titel.");
+    if (!ex.length) return setErr("Füg mindestens eine Übung hinzu.");
+    const { error } = await supabase.from("plans").insert({ user_id: uid, title: title.trim().slice(0, 80), day: day.trim().slice(0, 40), exercises: ex });
+    if (error) return setErr("Speichern hat nicht geklappt.");
+    setErr(""); setTitle(""); setDay(""); setEx([]); load();
+  };
+  const del = async pl => {
+    const { error } = await supabase.from("plans").delete().eq("id", pl.id);
+    if (error) setErr("Löschen hat nicht geklappt."); else load();
+  };
+  const line = x => [x.sets && x.reps ? x.sets + " × " + x.reps : x.sets || x.reps, x.kg ? x.kg + " kg" : ""].filter(Boolean).join(" · ");
+  return (
+    <Card>
+      <Text style={s.title}>{trainer ? "Trainingspläne" : "Mein Trainingsplan"}</Text>
+      {rows === null ? <Text style={s.small}>Wird geladen …</Text> : rows.length === 0 ? <Text style={s.small}>{trainer ? "Noch kein Plan." : "Andy erstellt deinen Plan, sobald ihr eure Ziele besprochen habt."}</Text> : rows.map(pl => (
+        <View key={pl.id} style={{ marginTop: 12 }}>
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.p, { fontWeight: "700" }]}>{pl.title}</Text>
+              {pl.day ? <Text style={s.small}>{pl.day}</Text> : null}
+            </View>
+            {trainer ? <IconBtn testID={"plan-loeschen-" + pl.id} icon="trash" label={"Plan " + pl.title + " löschen"} onPress={() => del(pl)} /> : null}
+          </View>
+          {(Array.isArray(pl.exercises) ? pl.exercises : []).map((x, i) => (
+            <View key={i} style={s.planRow}>
+              <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{String(x.name || "")}</Text>
+              <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{line(x)}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+      {trainer ? (
+        <View style={{ marginTop: 16 }}>
+          <Text style={[s.p, { fontWeight: "700" }]}>Neuer Plan</Text>
+          <Field testID="plan-titel" label="Titel" value={title} onChangeText={setTitle} placeholder="z. B. Ganzkörper A" />
+          <Field testID="plan-tag" label="Wann (optional)" value={day} onChangeText={setDay} placeholder="z. B. Montag und Donnerstag" />
+          {ex.map((x, i) => (
+            <View key={i} style={s.planRow}>
+              <Text style={[s.p, { flex: 1 }]}>{x.name}</Text>
+              <Text style={[s.small, { marginRight: 6 }]}>{line(x)}</Text>
+              <IconBtn icon="close" label={"Übung " + x.name + " entfernen"} onPress={() => setEx(ex.filter((_, k) => k !== i))} />
+            </View>
+          ))}
+          <Field testID="plan-uebung" label="Übung" value={e.name} onChangeText={v => setE({ ...e, name: v })} placeholder="z. B. Kniebeuge" />
+          <View style={s.row}>
+            <Field testID="plan-saetze" label="Sätze" value={e.sets} onChangeText={v => setE({ ...e, sets: v })} placeholder="3" keyboardType="number-pad" />
+            <View style={{ width: 8 }} />
+            <Field testID="plan-wdh" label="Wdh." value={e.reps} onChangeText={v => setE({ ...e, reps: v })} placeholder="12" />
+            <View style={{ width: 8 }} />
+            <Field testID="plan-kg" label="kg" value={e.kg} onChangeText={v => setE({ ...e, kg: v })} placeholder="" keyboardType="decimal-pad" />
+          </View>
+          <View style={{ height: 10 }} />
+          <Btn testID="plan-uebung-dazu" small ghost icon="add" label="Übung hinzufügen" onPress={addEx} />
+          <View style={{ height: 8 }} />
+          <Btn testID="plan-speichern" small icon="save" label="Plan speichern" onPress={save} />
+        </View>
+      ) : null}
+      <Err t={err} />
+    </Card>
+  );
+}
+
+function Fortschritt({ uid, trainer }) {
+  const [rows, load, err, setErr] = useRows("measurements", uid, "id,day,weight,waist,note", "day", false);
+  const [w, setW] = useState(""), [u, setU] = useState(""), [n, setN] = useState("");
+  const add = async () => {
+    const wv = w.trim() ? num(w) : null, uv = u.trim() ? num(u) : null;
+    if (wv !== null && (wv < 20 || wv > 400)) return setErr("Bitte ein Gewicht zwischen 20 und 400 kg eingeben.");
+    if (uv !== null && (uv < 30 || uv > 250)) return setErr("Bitte einen Bauchumfang zwischen 30 und 250 cm eingeben.");
+    if (wv === null && uv === null && !n.trim()) return setErr("Bitte mindestens einen Wert eingeben.");
+    const { error } = await supabase.from("measurements").insert({ user_id: uid, day: dayKey(new Date()), weight: wv, waist: uv, note: n.trim().slice(0, 200) });
+    if (error) return setErr("Speichern hat nicht geklappt.");
+    setErr(""); setW(""); setU(""); setN(""); load();
+  };
+  const del = async m => {
+    const { error } = await supabase.from("measurements").delete().eq("id", m.id);
+    if (error) setErr("Löschen hat nicht geklappt."); else load();
+  };
+  const ws = (rows || []).filter(m => m.weight !== null);
+  const diff = ws.length > 1 ? Math.round((Number(ws[0].weight) - Number(ws[ws.length - 1].weight)) * 10) / 10 : null;
+  return (
+    <Card>
+      <Text style={s.title}>Fortschritt</Text>
+      {diff !== null ? <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{(diff > 0 ? "+" : "") + diff + " kg seit der ersten Messung"}</Text> : null}
+      {rows === null ? <Text style={s.small}>Wird geladen …</Text> : rows.length === 0 ? <Text style={s.small}>Noch keine Messungen.</Text> : rows.slice(0, 12).map(m => (
+        <View key={m.id} style={s.listRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.p}>{fmtIso(m.day)}</Text>
+            <Text style={s.small}>{[m.weight !== null ? Number(m.weight) + " kg" : "", m.waist !== null ? "Bauch " + Number(m.waist) + " cm" : "", m.note].filter(Boolean).join(" · ")}</Text>
+          </View>
+          <IconBtn testID={"messung-loeschen-" + m.id} icon="trash" label="Messung löschen" onPress={() => del(m)} />
+        </View>
+      ))}
+      <View style={[s.row, { alignItems: "flex-start" }]}>
+        <Field testID="messung-gewicht" label="Gewicht kg" value={w} onChangeText={setW} keyboardType="decimal-pad" placeholder="75,5" />
+        <View style={{ width: 8 }} />
+        <Field testID="messung-bauch" label="Bauch cm" value={u} onChangeText={setU} keyboardType="decimal-pad" placeholder="88" />
+      </View>
+      <Field testID="messung-notiz" label="Notiz (optional)" value={n} onChangeText={setN} placeholder={trainer ? "z. B. Kniebeuge 60 kg sauber" : "z. B. fühle mich fitter"} />
+      <Err t={err} />
+      <View style={{ height: 10 }} />
+      <Btn testID="messung-speichern" small icon="add-circle" label="Messung speichern" onPress={add} />
+    </Card>
+  );
+}
+
+function nextDays(n, onlyWed) {
+  const out = [], d = new Date(); d.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 60 && out.length < n; i++, d.setDate(d.getDate() + 1)) if (!onlyWed || d.getDay() === 3) out.push(new Date(d));
+  return out;
+}
+const HOURS = Array.from({ length: 15 }, (_, i) => pad(7 + i) + ":00");
+
+function Termine({ uid, trainer, active }) {
+  const [rows, load, err, setErr] = useRows("sessions", uid, "id,starts_at,minutes,kind,status,video_link", "starts_at", true);
+  const [kind, setKind] = useState("pt"), [mins, setMins] = useState(60), [day, setDay] = useState(""), [time, setTime] = useState(""), [busy, setBusy] = useState(false);
+  const [links, setLinks] = useState({});
+  const live = kind === "sv" || kind === "box";
+  const days = nextDays(live ? 4 : 14, live);
+  const upcoming = (rows || []).filter(x => new Date(x.starts_at).getTime() > Date.now() - 2 * 3600e3);
+  const pick = k => { setKind(k); setMins(KINDS[k][1][KINDS[k][1].length - 1]); setDay(""); setTime(""); };
+  const request = async () => {
+    if (!day) return setErr("Bitte wähl einen Tag.");
+    const tm = live ? (kind === "sv" ? "13:30" : "14:30") : time;
+    if (!tm) return setErr("Bitte wähl eine Uhrzeit.");
+    const [y, mo, d] = day.split("-").map(Number), [h, mi] = tm.split(":").map(Number);
+    const start = new Date(y, mo - 1, d, h, mi), end = new Date(start.getTime() + mins * 60000);
+    if (start.getTime() < Date.now() + 3600e3) return setErr("Bitte wähl einen Termin, der mindestens eine Stunde entfernt ist.");
+    if (!live && (h < 7 || end.getHours() + end.getMinutes() / 60 > 22 || end.getDate() !== start.getDate())) return setErr("Termine sind von 7 bis 22 Uhr möglich.");
+    if (!live && start.getDay() === 3) {
+      const a = h + mi / 60, b = a + mins / 60;
+      if (a < 15.5 && b > 13.5) return setErr("Mittwoch von 13:30 bis 15:30 sind die Live-Trainings. Bitte wähl eine andere Zeit.");
+    }
+    const clash = (rows || []).some(x => x.status !== "abgesagt" && new Date(x.starts_at) < end && new Date(new Date(x.starts_at).getTime() + x.minutes * 60000) > start);
+    if (clash) return setErr("Zu dieser Zeit gibt es schon einen Termin.");
+    setBusy(true);
+    const row = { user_id: uid, starts_at: start.toISOString(), minutes: mins, kind };
+    if (trainer) row.status = "bestaetigt";
+    const { error } = await supabase.from("sessions").insert(row);
+    setBusy(false);
+    if (error) return setErr(error.code === "42501" ? "Termine kannst du anfragen, sobald Andy dein Konto freigeschaltet hat." : "Der Termin konnte nicht gespeichert werden.");
+    setErr(""); setDay(""); setTime(""); load();
+  };
+  const setStatus = async (x, st) => {
+    const { error } = await supabase.from("sessions").update({ status: st }).eq("id", x.id);
     if (error) setErr("Die Änderung konnte nicht gespeichert werden."); else load();
   };
+  const saveLink = async x => {
+    const v = (links[x.id] !== undefined ? links[x.id] : x.video_link).trim();
+    if (v && !/^https:\/\/\S+$/.test(v)) return setErr("Der Video-Link muss mit https:// beginnen.");
+    const { error } = await supabase.from("sessions").update({ video_link: v.slice(0, 300) }).eq("id", x.id);
+    if (error) setErr("Der Link konnte nicht gespeichert werden."); else { setErr(""); load(); }
+  };
+  return (
+    <Card>
+      <Text style={s.title}>Termine</Text>
+      {rows === null ? <Text style={s.small}>Wird geladen …</Text> : upcoming.length === 0 ? <Text style={s.small}>Keine kommenden Termine.</Text> : upcoming.map(x => (
+        <View key={x.id} style={[s.listRow, { flexDirection: "column", alignItems: "stretch" }]}>
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.p}>{fmtDT(x.starts_at)} · {x.minutes} Min.</Text>
+              <Text style={s.small}>{KINDS[x.kind][0]} · CHF {price(x.kind, x.minutes)}</Text>
+            </View>
+            <Text testID={"termin-status-" + x.id} style={[s.small, { fontWeight: "700", color: x.status === "bestaetigt" ? C.lime : x.status === "abgesagt" ? RED : C.ink }]}>{STATUS[x.status]}</Text>
+          </View>
+          {x.status === "bestaetigt" && /^https:\/\//.test(x.video_link) ? <View style={{ marginTop: 8 }}><Btn testID={"termin-video-" + x.id} small icon="videocam" label="Jetzt teilnehmen" onPress={() => Linking.openURL(x.video_link)} /></View> : null}
+          {trainer && x.status !== "abgesagt" ? (
+            <View style={{ marginTop: 8 }}>
+              <View style={s.row}>
+                <Field testID={"termin-link-" + x.id} value={links[x.id] !== undefined ? links[x.id] : x.video_link} onChangeText={v => setLinks({ ...links, [x.id]: v })} placeholder="Video-Link https://…" autoCapitalize="none" autoCorrect={false} />
+                <IconBtn testID={"termin-link-speichern-" + x.id} icon="save" label="Video-Link speichern" onPress={() => saveLink(x)} />
+              </View>
+              <View style={[s.row, { marginTop: 8 }]}>
+                {x.status === "angefragt" ? <><Btn testID={"termin-bestaetigen-" + x.id} small icon="checkmark" label="Bestätigen" onPress={() => setStatus(x, "bestaetigt")} /><View style={{ width: 8 }} /></> : null}
+                <Btn testID={"termin-absagen-" + x.id} small ghost icon="close" label="Absagen" onPress={() => setStatus(x, "abgesagt")} />
+              </View>
+            </View>
+          ) : null}
+          {!trainer && x.status !== "abgesagt" ? <View style={{ marginTop: 8, alignSelf: "flex-start" }}><Btn testID={"termin-absagen-" + x.id} small ghost icon="close" label="Absagen" onPress={() => setStatus(x, "abgesagt")} /></View> : null}
+        </View>
+      ))}
+      {!trainer && !active ? <Text style={[s.small, { marginTop: 12 }]}>Termine kannst du anfragen, sobald Andy dein Konto freigeschaltet hat.</Text> : (
+        <View style={{ marginTop: 14 }}>
+          <Text style={[s.p, { fontWeight: "700" }]}>{trainer ? "Termin eintragen" : "Termin anfragen"}</Text>
+          <Chips testID="termin-art" value={kind} onChange={pick} options={Object.entries(KINDS).map(([k, v]) => [k, v[0]])} />
+          {KINDS[kind][1].length > 1 ? <Chips testID="termin-dauer" value={mins} onChange={setMins} options={KINDS[kind][1].map(m => [m, m + " Min."])} /> : null}
+          <Text style={s.label}>Tag</Text>
+          <Chips testID="termin-tag" value={day} onChange={setDay} options={days.map(d => [dayKey(d), fmt(d)])} />
+          {live ? <Text style={s.small}>{kind === "sv" ? "Mittwoch 13:30–14:30 per Video" : "Mittwoch 14:30–15:30 per Video"}</Text> : (<>
+            <Text style={s.label}>Uhrzeit</Text>
+            <Chips testID="termin-zeit" value={time} onChange={setTime} options={HOURS.map(h => [h, h])} />
+          </>)}
+          <Text style={[s.small, { marginTop: 6 }]}>CHF {price(kind, mins)} · bezahlt wird direkt bei Andy</Text>
+          <View style={{ height: 10 }} />
+          <Btn testID="termin-senden" small icon="calendar" label={busy ? "Einen Moment …" : trainer ? "Termin eintragen" : "Anfrage senden"} onPress={busy ? () => {} : request} />
+        </View>
+      )}
+      <Err t={err} />
+    </Card>
+  );
+}
+
+function MeinBereich({ uid, active }) {
+  return (
+    <>
+      <H2 a="MEIN" b="TRAINING" />
+      <Termine uid={uid} active={active} />
+      <KundenPlaene uid={uid} />
+      <Wuensche uid={uid} />
+      <Fortschritt uid={uid} />
+    </>
+  );
+}
+
+function KundeDetail({ c, back, reload }) {
+  const [active, setActive] = useState(c.active), [food, setFood] = useState(null), [err, setErr] = useState("");
+  useEffect(() => {
+    supabase.from("food_entries").select("id,name,kcal").eq("user_id", c.id).eq("day", dayKey(new Date())).order("created_at")
+      .then(({ data, error }) => { if (error) setErr("Das Essen konnte nicht geladen werden."); setFood(data || []); });
+  }, [c.id]);
+  const toggle = async () => {
+    const { error } = await supabase.from("profiles").update({ active: !active }).eq("id", c.id);
+    if (error) setErr("Die Änderung konnte nicht gespeichert werden."); else { setActive(!active); reload(); }
+  };
+  const total = Math.round((food || []).reduce((t, x) => t + Number(x.kcal), 0));
+  return (
+    <>
+      <Btn testID="kunde-zurueck" ghost icon="arrow-back" label="Alle Kunden" onPress={back} />
+      <Text style={[s.h1, { marginTop: 16 }]}>{c.name || "Ohne Namen"}</Text>
+      <Text style={[s.small, { marginBottom: 10 }]}>{active ? "Freigeschaltet" : "Wartet auf Freischaltung"}</Text>
+      <Btn testID="kunde-aktiv" small ghost icon={active ? "lock-closed" : "lock-open"} label={active ? "Sperren" : "Freischalten"} onPress={toggle} />
+      <Err t={err} />
+      <View style={{ height: 12 }} />
+      <Card>
+        <Text style={s.title}>Essen heute</Text>
+        <Text style={s.small}>{total} kcal{c.kcal_goal ? " von " + c.kcal_goal : ""}</Text>
+        {(food || []).map(x => (
+          <View key={x.id} style={s.planRow}>
+            <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{x.name}</Text>
+            <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{Math.round(Number(x.kcal))} kcal</Text>
+          </View>
+        ))}
+      </Card>
+      <Termine uid={c.id} trainer />
+      <KundenPlaene uid={c.id} trainer />
+      <Wuensche uid={c.id} trainer />
+      <Fortschritt uid={c.id} trainer />
+    </>
+  );
+}
+
+function Kunden() {
+  const [list, setList] = useState(null), [req, setReq] = useState({}), [food, setFood] = useState({}), [open, setOpen] = useState(null), [err, setErr] = useState("");
+  const load = async () => {
+    const a = await supabase.from("profiles").select("id,name,active,kcal_goal").eq("role", "client").order("name");
+    const b = await supabase.from("sessions").select("user_id").eq("status", "angefragt").gte("starts_at", new Date().toISOString());
+    const f = await supabase.from("food_entries").select("user_id,kcal").eq("day", dayKey(new Date()));
+    if (a.error || b.error || f.error) return setErr("Die Kundenliste konnte nicht geladen werden.");
+    const r = {}; (b.data || []).forEach(x => { r[x.user_id] = (r[x.user_id] || 0) + 1; });
+    const k = {}; (f.data || []).forEach(x => { k[x.user_id] = (k[x.user_id] || 0) + Number(x.kcal); });
+    setErr(""); setReq(r); setFood(k); setList(a.data || []);
+  };
+  useEffect(() => { load(); }, []);
+  const c = (list || []).find(x => x.id === open);
+  if (c) return <KundeDetail c={c} back={() => { setOpen(null); load(); }} reload={load} />;
   return (
     <>
       <H2 a="MEINE" b="KUNDEN" />
-      {err ? <Text style={[s.small, { color: "#ff5a4d", marginBottom: 10 }]}>{err}</Text> : null}
-      {list === null ? <Text style={s.small}>Wird geladen …</Text> : list.length === 0 ? <Text style={s.small}>Noch hat sich niemand registriert.</Text> : list.map(c => {
-        const rows = food.filter(x => x.user_id === c.id), total = Math.round(rows.reduce((t, x) => t + Number(x.kcal), 0));
-        return (
-          <Card key={c.id}>
-            <Pressable testID={"kunde-" + c.id} accessibilityRole="button" accessibilityLabel={"Einträge von " + (c.name || "ohne Namen")} onPress={() => setOpen(open === c.id ? null : c.id)} style={s.row}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={s.title}>{c.name || "Ohne Namen"}</Text>
-                <Text style={s.small}>Heute {total} kcal{c.kcal_goal ? " von " + c.kcal_goal : ""} · {c.active ? "freigeschaltet" : "wartet auf Freischaltung"}</Text>
-              </View>
-              <Ionicons name={open === c.id ? "chevron-up" : "chevron-down"} size={22} color={C.lime} />
-            </Pressable>
-            {open === c.id ? (
-              <View style={{ marginTop: 10 }}>
-                {rows.length === 0 ? <Text style={s.small}>Heute noch keine Einträge.</Text> : rows.map(x => (
-                  <View key={x.id} style={s.planRow}>
-                    <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{x.name}</Text>
-                    <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{Math.round(Number(x.kcal))} kcal</Text>
-                  </View>
-                ))}
-                <View style={{ height: 12 }} />
-                <Btn testID={"kunde-aktiv-" + c.id} small ghost icon={c.active ? "lock-closed" : "lock-open"} label={c.active ? "Sperren" : "Freischalten"} onPress={() => toggle(c)} />
-              </View>
-            ) : null}
+      <Err t={err} />
+      {list === null ? <Text style={s.small}>Wird geladen …</Text> : list.length === 0 ? <Text style={s.small}>Noch hat sich niemand registriert.</Text> : list.map(x => (
+        <Pressable key={x.id} testID={"kunde-" + x.id} accessibilityRole="button" accessibilityLabel={"Kundin " + (x.name || "ohne Namen") + " öffnen"} onPress={() => setOpen(x.id)}>
+          <Card style={s.row}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={s.title}>{x.name || "Ohne Namen"}</Text>
+              <Text style={s.small}>Heute {Math.round(food[x.id] || 0)} kcal · {x.active ? "freigeschaltet" : "wartet auf Freischaltung"}</Text>
+              {req[x.id] ? <Text style={[s.small, { color: C.lime, fontWeight: "700" }]}>{req[x.id] === 1 ? "1 Terminanfrage" : req[x.id] + " Terminanfragen"}</Text> : null}
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={C.lime} />
           </Card>
-        );
-      })}
+        </Pressable>
+      ))}
       <Btn testID="kunden-neu-laden" small ghost icon="refresh" label="Neu laden" onPress={load} />
       <View style={{ height: 16 }} />
     </>
@@ -408,6 +743,7 @@ function Konto({ session, profile }) {
         <Btn testID="logout-btn" ghost icon="log-out" label="Abmelden" onPress={() => supabase.auth.signOut()} />
       </Card>
       {profile && profile.role === "trainer" ? <Kunden /> : null}
+      {profile && profile.role === "client" ? <MeinBereich uid={session.user.id} active={profile.active} /> : null}
       <Datenschutz />
     </>
   );
@@ -497,15 +833,21 @@ const s = StyleSheet.create({
   root: { flex: 1, width: "100%", maxWidth: 560, backgroundColor: C.bg },
   header: { paddingTop: 58, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: "#000" },
   logo: { width: 190, height: 74 },
-  heroBox: { minHeight: 520, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden", backgroundColor: "#000" },
+  heroBox: { minHeight: 400, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden", backgroundColor: "#000" },
   heroImg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   heroFade: {},
   heroShade: { padding: 16, paddingTop: 8, backgroundColor: "rgba(10,11,9,0.72)" },
-  flyer: { width: "100%", height: "auto", aspectRatio: 900 / 1122 },
+  flyer: { width: "62%", alignSelf: "center", aspectRatio: 900 / 1122, borderRadius: 12, marginVertical: 14 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   tile: { width: "48.5%", backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 14, marginBottom: 10, minHeight: 96, justifyContent: "space-between" },
   tileText: { color: C.ink, fontSize: 16, fontWeight: "700", marginTop: 10 },
   point: { flexDirection: "row", paddingVertical: 6 },
+  chips: { flexDirection: "row", flexWrap: "wrap", marginTop: 8 },
+  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12, marginRight: 6, marginBottom: 6, minHeight: 36, justifyContent: "center" },
+  chipOn: { backgroundColor: C.lime, borderColor: C.lime },
+  chipText: { color: C.ink, fontSize: 14, fontWeight: "600" },
+  listRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 4 },
+  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 20 },
   dayRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   dayBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: C.line },
   dayText: { color: C.ink, fontSize: 18, fontWeight: "700" },
