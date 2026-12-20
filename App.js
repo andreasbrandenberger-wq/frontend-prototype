@@ -522,10 +522,10 @@ function Plaene() {
           </Card>
         );
       })}
-      {visibleWeeks.length > 0 ? <H2 a="DEIN" b="WOCHENPLAN" /> : null}
       {category === "kids" ? <KidsExerciseCards /> : null}
+      {visibleWeeks.length > 0 ? <H2 a="DEIN" b={category === "kids" ? "SPIELPLAN" : "WOCHENPLAN"} /> : null}
       {visibleWeeks.map(plan => <WeeklyPlan key={plan.id} plan={plan} />)}
-      <Text style={s.small}>Die Pläne sind allgemeine Vorschläge für gesunde Erwachsene. Bei Beschwerden oder Unsicherheit kläre das Training vorher ärztlich ab.</Text>
+      <Text style={s.small}>{category === "kids" ? "Die Kinderübungen sind allgemeine Spielideen ab 5 Jahren mit erwachsener Aufsicht. Bei Beschwerden oder Unsicherheit klärt die Eignung vorher ärztlich ab." : category ? "Die Pläne sind allgemeine Vorschläge für gesunde Erwachsene. Bei Beschwerden oder Unsicherheit kläre das Training vorher ärztlich ab." : "Wähle einen altersgerechten Trainingsbereich. Die Übungen für Kinder finden mit erwachsener Aufsicht statt."}</Text>
     </>
   );
 }
