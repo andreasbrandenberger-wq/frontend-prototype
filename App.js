@@ -91,11 +91,45 @@ function BookingCard({ compact = false }) {
     </Card>
   );
 }
+function KidsBoxingBooking() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const [error, setError] = useState(false);
+  const days = [
+    { id: "wed", label: en ? "Wednesday" : "Mittwoch", location: "Rümlang" },
+    { id: "sat", label: en ? "Saturday" : "Samstag", location: en ? "Location to be confirmed with Andy" : "Ort mit Andy abklären" },
+  ];
+  const ask = async day => {
+    setError(false);
+    const message = en
+      ? "Hi Andy, I'd like to ask about a place in kids boxing on " + day.label + " from 14:30 to 15:30 (CHF 15 per session)."
+      : "Hallo Andy, ich möchte einen Platz im Kinderboxen am " + day.label + " von 14:30 bis 15:30 Uhr (CHF 15 pro Training) anfragen.";
+    try { await Linking.openURL("https://wa.me/41763388153?text=" + encodeURIComponent(message)); }
+    catch { setError(true); }
+  };
+  return (
+    <Card>
+      <Text style={s.kicker}>{en ? "GROUP TRAINING · IN PERSON" : "GRUPPENTRAINING · VOR ORT"}</Text>
+      <Text style={s.title}>{en ? "Kids boxing · ages 5+" : "Kinderboxen · ab 5 Jahren"}</Text>
+      <OriginalText style={[s.price, { marginVertical: 6 }]}>{en ? "CHF 15 per session" : "CHF 15 pro Training"}</OriginalText>
+      {days.map(day => <View key={day.id} style={[s.listRow, { flexDirection: "column", alignItems: "stretch" }]}>
+        <Text style={s.title}>{day.label} · 14:30–15:30 {en ? "" : "Uhr"}</Text>
+        <Text style={s.small}>{day.location}</Text>
+        <View style={{height: 10}} />
+        <Btn testID={"kids-boxing-" + day.id} icon="logo-whatsapp" ghost label={en ? "Request a place" : "Platz anfragen"} onPress={() => ask(day)} />
+      </View>)}
+      <Text style={[s.small, {marginTop: 8}]}>{en ? "Andy confirms availability and participation. No payment or reservation is made by the app." : "Andy bestätigt die Verfügbarkeit und Teilnahme. Die Anfrage reserviert noch keinen Platz."}</Text>
+      {error && <Text style={[s.small, {color: RED, marginTop: 8}]}>{en ? "WhatsApp could not be opened. Please try again." : "WhatsApp konnte nicht geöffnet werden. Bitte versuche es nochmals."}</Text>}
+    </Card>
+  );
+}
+
 function Booking() {
   const lang = useLanguage();
   return <>
     <Text style={[s.h1, { marginVertical: 12 }]}>{lang === "en" ? "Book a session" : "Termin buchen"}</Text>
     <BookingCard />
+    <KidsBoxingBooking />
     <Card>
       <Text style={s.title}>{lang === "en" ? "Online training" : "Online-Training"}</Text>
       <Text style={s.p}>{lang === "en" ? "Online personal training CHF 40 / 60 min. Live group training CHF 5. Contact Andy to arrange an online session." : "Online Personal Training CHF 40 / 60 Min. Live-Gruppentraining CHF 5. Melde dich bei Andy für deinen Online-Termin."}</Text>
