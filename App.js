@@ -17,11 +17,8 @@ const bookingURL = (lang, trial = false) => "https://paperformance.ch" + (lang =
 const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["essen", "Essen", "restaurant"], ["buchen", "Buchen", "calendar"], ["konto", "Konto", "person"]];
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-function nextWednesdays(n) {
-  const out = [], d = new Date(); d.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 40 && out.length < n; i++, d.setDate(d.getDate() + 1)) if (d.getDay() === 3) out.push(new Date(d));
-  return out;
-}
+const LIVE_FIRST_DAY = "2027-01-06";
+const liveTrainingURL = "https://paperformance.ch/pages/live-training";
 const fmt = d => `${DAYS[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`;
 const fmtIso = s => { const [y, m, d] = s.split("-"); return `${+d}.${+m}.${y}`; };
 
@@ -133,7 +130,7 @@ function BoxingTrialButton() {
     ? "Hi Andy, I'd like to request a place at the boxing trial session in Rümlang on Wednesday, 30 December 2026, 14:30–15:30 (CHF 15)."
     : "Hallo Andy, ich möchte einen Platz beim Box-Schnuppertraining in Rümlang am Mittwoch, 30. Dezember 2026, 14:30–15:30 Uhr (CHF 15) anfragen.";
   return <Card style={{ borderColor: C.lime, marginTop: 10 }}>
-    <Text style={s.kicker}>{en ? "BOXING TRIAL SESSION" : "SCHNUPPERTRAINING BOXEN"}</Text>
+    <Text style={s.kicker}>{en ? "BOXING TRIAL SESSION · IN PERSON" : "SCHNUPPERTRAINING BOXEN · VOR ORT"}</Text>
     <Text style={s.title}>{en ? "Wednesday, 30 December 2026" : "Mittwoch, 30. Dezember 2026"}</Text>
     <Text style={[s.p, {marginVertical: 6}]}>{en ? "14:30–15:30 · Rümlang · CHF 15 · Beginners welcome" : "14:30–15:30 Uhr · Rümlang · CHF 15 · Keine Vorkenntnisse nötig"}</Text>
     <Btn testID="boxing-trial-dec30" icon="logo-whatsapp" label={en ? "30 Dec: Request a place" : "30.12. – Platz anfragen"} onPress={() => Linking.openURL("https://wa.me/41763388153?text=" + encodeURIComponent(message))} />
@@ -150,8 +147,10 @@ function Booking() {
     <KidsBoxingBooking />
     <Card>
       <Text style={s.title}>{lang === "en" ? "Online training" : "Online-Training"}</Text>
-      <Text style={s.p}>{lang === "en" ? "Online personal training CHF 40 / 60 min. Live group training CHF 5. Contact Andy to arrange an online session." : "Online Personal Training CHF 40 / 60 Min. Live-Gruppentraining CHF 5. Melde dich bei Andy für deinen Online-Termin."}</Text>
+      <Text style={s.p}>{lang === "en" ? "Online personal training CHF 40 / 60 min. Live group training starts 6 January 2027, CHF 5 per session." : "Online Personal Training CHF 40 / 60 Min. Live-Gruppentraining ab 6. Januar 2027 für CHF 5 pro Termin."}</Text>
       <View style={{height: 12}} />
+      <Btn testID="booking-live-schedule" icon="calendar" label={lang === "en" ? "Live training dates & registration" : "Live-Termine & Anmeldung"} onPress={() => Linking.openURL(liveTrainingURL)} />
+      <View style={{height: 10}} />
       <Btn testID="booking-whatsapp" ghost icon="logo-whatsapp" label={lang === "en" ? "Message Andy" : "Andy per WhatsApp schreiben"} onPress={() => Linking.openURL(whatsapp(lang))} />
     </Card>
   </>;
@@ -159,7 +158,6 @@ function Booking() {
 
 function Start({ go }) {
   const lang = useLanguage();
-  const weds = nextWednesdays(2);
   const [gid, setGid] = useState(null);
   const g = GROUPS.find(x => x.id === gid);
   if (g) return <Gruppe g={g} back={() => setGid(null)} />;
@@ -201,7 +199,7 @@ function Start({ go }) {
         <Card key={o.title} style={s.row}>
           <View style={{ flex: 1, paddingRight: 10 }}>
             <Text style={s.title}>{o.title}</Text>
-            <Text style={s.small}>{o.detail}</Text>
+            <Text style={s.small}>{o.title.startsWith("Live-Training") ? (lang === "en" ? "From 6 Jan 2027 · " + translate(o.detail, lang) : "Ab 6. Januar 2027 · " + o.detail) : o.detail}</Text>
           </View>
           <Text style={s.price}>{o.price}</Text>
         </Card>
@@ -209,12 +207,11 @@ function Start({ go }) {
       <Text style={[s.small, { marginTop: 6 }]}>Diese Preise gelten für das Online-Angebot. Bezahlt wird direkt bei Andy, nicht in der App.</Text>
 
       <H2 a="LIVE" b="TRAININGS" />
-      {weds.map(d => (
-        <Card key={d.toISOString()}>
-          <Text style={s.title}>{fmt(d)}</Text>
-          <Text style={s.small}>13:30–14:30 Selbstverteidigung · 14:30–15:30 Boxen</Text>
-        </Card>
-      ))}
+      <Card style={{borderColor: C.lime}}>
+        <Text style={s.title}>{lang === "en" ? "Online live training · CHF 5" : "Online live trainieren · CHF 5"}</Text>
+        <Text style={[s.p, {marginVertical: 8}]}>{lang === "en" ? "Starts 6 January 2027. See current dates and register on the website." : "Start ab 6. Januar 2027. Aktuelle Termine und Anmeldung auf der Website."}</Text>
+        <Btn testID="live-schedule" icon="calendar" label={lang === "en" ? "Dates & registration" : "Termine & anmelden"} onPress={() => Linking.openURL(liveTrainingURL)} />
+      </Card>
 
       <H2 a="SPORT" b="NAHRUNG" />
       <Card>
@@ -1150,7 +1147,7 @@ function Fortschritt({ uid, trainer }) {
 
 function nextDays(n, onlyWed) {
   const out = [], d = new Date(); d.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 60 && out.length < n; i++, d.setDate(d.getDate() + 1)) if (!onlyWed || d.getDay() === 3) out.push(new Date(d));
+  for (let i = 0; i < 60 && out.length < n; i++, d.setDate(d.getDate() + 1)) if (!onlyWed || (d.getDay() === 3 && dayKey(d) >= LIVE_FIRST_DAY)) out.push(new Date(d));
   return out;
 }
 const HOURS = Array.from({ length: 15 }, (_, i) => pad(7 + i) + ":00");
@@ -1166,6 +1163,7 @@ function Termine({ uid, trainer, active }) {
   const pick = k => { setKind(k); setMins(KINDS[k][1][KINDS[k][1].length - 1]); setDay(""); setTime(""); };
   const request = async () => {
     if (!day) return setErr("Bitte wähl einen Tag.");
+    if (live && day < LIVE_FIRST_DAY) return setErr(lang === "en" ? "Live training starts on 6 January 2027." : "Live-Training startet am 6. Januar 2027.");
     const tm = live ? (kind === "sv" ? "13:30" : "14:30") : time;
     if (!tm) return setErr("Bitte wähl eine Uhrzeit.");
     const [y, mo, d] = day.split("-").map(Number), [h, mi] = tm.split(":").map(Number);
