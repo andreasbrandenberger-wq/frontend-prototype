@@ -97,7 +97,7 @@ function KidsBoxingBooking() {
   const [error, setError] = useState(false);
   const days = [
     { id: "wed", label: en ? "Wednesday" : "Mittwoch", location: "Rümlang" },
-    { id: "sat", label: en ? "Saturday" : "Samstag", location: en ? "Location to be confirmed with Andy" : "Ort mit Andy abklären" },
+    { id: "sat", label: en ? "Saturday" : "Samstag", location: "Rümlang" },
   ];
   const ask = async day => {
     setError(false);
