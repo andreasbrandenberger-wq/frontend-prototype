@@ -671,6 +671,47 @@ function MealPlan({ recipes, images, title, description, id, openLabel, closeLab
   );
 }
 
+// Reuse the published bilingual Christmas article; no duplicate recipe data.
+function ChristmasMenu() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const [expanded, setExpanded] = useState(false);
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const load = async () => {
+    setLoading(true); setError(false);
+    try {
+      const { data, error } = await supabase.from("articles")
+        .select("title,body,title_en,body_en")
+        .eq("id", "weihnachtsmenu-fitness-2026")
+        .eq("status", "veroeffentlicht").maybeSingle();
+      if (error || !data) setError(true);
+      else setArticle(data);
+    } catch (_) { setError(true); }
+    finally { setLoading(false); }
+  };
+  const toggle = () => {
+    if (!expanded) { setArticle(null); load(); }
+    setExpanded(!expanded);
+  };
+  return <Card style={{ borderColor: C.lime }}>
+    <OriginalText style={s.kicker}>{en ? "CHRISTMAS SPECIAL · 3 COURSES" : "WEIHNACHTS-SPECIAL · 3 GÄNGE"}</OriginalText>
+    <OriginalText style={[s.title, { fontSize: 20, marginTop: 4 }]}>{en ? "Christmas menu for fitness enthusiasts" : "Weihnachtsmenü für Fitnessbegeisterte"}</OriginalText>
+    <OriginalText style={[s.small, { marginTop: 6, marginBottom: 12 }]}>{en ? "A festive starter, main course and dessert with ingredients, instructions and nutrition facts." : "Festliche Vorspeise, Hauptgang und Dessert mit Zutaten, Zubereitung und Nährwerten."}</OriginalText>
+    <Btn testID="weihnachtsmenu-oeffnen" icon={expanded ? "chevron-up" : "gift"} ghost={expanded}
+      label={en ? (expanded ? "Close Christmas menu" : "Open Christmas menu") : (expanded ? "Weihnachtsmenü schliessen" : "Weihnachtsmenü öffnen")} onPress={toggle} />
+    {expanded && <View testID="weihnachtsmenu-inhalt" style={{ marginTop: 6 }}>
+      {loading && <OriginalText style={[s.small, { marginTop: 12 }]}>{en ? "Loading menu…" : "Menü wird geladen…"}</OriginalText>}
+      {error && <>
+        <OriginalText style={[s.small, { marginVertical: 12 }]}>{en ? "The menu could not be loaded. Please try again." : "Das Menü konnte nicht geladen werden. Bitte versuche es nochmals."}</OriginalText>
+        <Btn small ghost label={en ? "Try again" : "Erneut laden"} onPress={load} />
+      </>}
+      {article && (en && !article.body_en ? <OriginalText style={s.small}>The English version is not available yet.</OriginalText> : (en ? article.body_en : article.body).split("\n\n").map((paragraph,i) => <OriginalText key={i} style={[s.p, { marginTop: 12 }]}>{paragraph}</OriginalText>))}
+    </View>}
+  </Card>;
+}
+
 function Essen({ session, profile, reloadProfile }) {
   const uid = session ? session.user.id : null;
   const [day, setDay] = useState(() => new Date());
@@ -739,6 +780,7 @@ function Essen({ session, profile, reloadProfile }) {
   return (
     <>
       <H2 a="DEIN" b="ESSEN" />
+      <ChristmasMenu />
       <MealPlan recipes={BREAKFASTS} images={BREAKFAST_IMAGES} id="fruehstueck" title="Dein Frühstücksplan für 7 Tage" description="Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten." openLabel="Frühstücksplan öffnen" closeLabel="Frühstücksplan schliessen" />
       <MealPlan recipes={LUNCHES} images={LUNCH_IMAGES} id="mittag" title="Dein Mittagessen für 7 Tage" description="Bunte, alltagstaugliche Mahlzeiten mit Gemüse, Vollkorn und abwechslungsreichen Eiweissquellen." openLabel="Mittagsplan öffnen" closeLabel="Mittagsplan schliessen" sources />
       <MealPlan recipes={DINNERS} images={DINNER_IMAGES} id="abend" title="Dein Abendessen für 7 Tage" description="Wärmende, unkomplizierte Gerichte mit Gemüse, sättigenden Beilagen und verschiedenen Eiweissquellen." openLabel="Abendplan öffnen" closeLabel="Abendplan schliessen" sources />
