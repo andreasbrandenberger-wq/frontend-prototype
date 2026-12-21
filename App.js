@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, Platform } from "react-native";
+import { View, Text as OriginalText, ScrollView, Linking, StyleSheet, Platform } from "react-native";
+import { LanguageContext, useLanguage, translate, Text, TextInput, Pressable, Image } from "./i18n";
+import { englishArticleBody } from "./article-translations";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { LUNCHES, DINNERS } from "./meal-plans";
 import { supabase } from "./supabase";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
-const WA = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für dein Online-Training.");
+const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
 const SHOP = "https://www.prime-athlete.ch";
 const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["essen", "Essen", "restaurant"], ["konto", "Konto", "person"]];
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -39,7 +41,8 @@ const H2 = ({ a, b }) => (
 );
 
 function Gruppe({ g, back }) {
-  const wa = "https://wa.me/41763388153?text=" + encodeURIComponent("Hallo Andy, ich interessiere mich für das Training für: " + g.title + ".");
+  const lang = useLanguage();
+  const wa = "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für das Training für: ", lang) + translate(g.title,lang) + ".");
   return (
     <>
       <Btn testID="gruppe-zurueck" ghost icon="arrow-back" label="Zurück" onPress={back} />
@@ -61,6 +64,7 @@ function Gruppe({ g, back }) {
 }
 
 function Start({ go }) {
+  const lang = useLanguage();
   const weds = nextWednesdays(2);
   const [gid, setGid] = useState(null);
   const g = GROUPS.find(x => x.id === gid);
@@ -77,7 +81,7 @@ function Start({ go }) {
           <Text style={s.hero}>DEIN TRAINING.{"\n"}<Text style={{ color: C.lime }}>DEIN ZIEL.</Text></Text>
           <Text style={s.p}>Online Personal Training, Ernährungsberatung und Live-Trainings mit Andy Brandenberger.</Text>
           <View style={{ height: 14 }} />
-          <Btn testID="cta-whatsapp" icon="logo-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(WA)} />
+          <Btn testID="cta-whatsapp" icon="logo-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(whatsapp(lang))} />
           <View style={{ height: 10 }} />
           <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
         </View>
@@ -123,7 +127,12 @@ function Start({ go }) {
 
       <H2 a="DEIN" b="TRAINER" />
       <Card style={{ padding: 0, overflow: "hidden" }}>
-        <Image source={require("./assets/flyer.jpg")} style={s.flyer} resizeMode="cover" accessibilityLabel="Flyer von Prime Athlete Performance" />
+        {lang === "en" ? <View style={{padding:16}}>
+          <OriginalText style={s.title}>Andy Brandenberger</OriginalText>
+          <OriginalText style={s.p}>Personal training · Athletic training · Boxing · Self-defence</OriginalText>
+          <View style={{height:12}}/>
+          <Btn testID="cta-trainer-en" label="Message Andy" icon="logo-whatsapp" onPress={()=>Linking.openURL(whatsapp(lang))} />
+        </View> : <Image source={require("./assets/flyer.jpg")} style={s.flyer} resizeMode="cover" accessibilityLabel="Flyer von Prime Athlete Performance" />}
       </Card>
     </>
   );
@@ -132,14 +141,20 @@ function Start({ go }) {
 const byDate = list => list.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
 
 function Artikel({ trainer }) {
+  const lang = useLanguage();
   const [open, setOpen] = useState(null);
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState("");
-  const load = () => {
-    supabase.from("articles").select("id,title,topic,body,date,status").order("date", { ascending: false })
-      .then(({ data, error }) => { if (error) { setErr("Die neusten Artikel konnten nicht geladen werden."); setRows(null); } else { setErr(""); setRows(data || []); } });
+  const load = async () => {
+    let result = await supabase.from("articles").select("id,title,topic,body,date,status,title_en,body_en").order("date", { ascending: false });
+    if (result.error) {
+      // Compatibility with databases that have not yet added optional translations.
+      result = await supabase.from("articles").select("id,title,topic,body,date,status").order("date", { ascending: false });
+    }
+    if (result.error) { setErr("Die neusten Artikel konnten nicht geladen werden."); setRows(null); }
+    else { setErr(""); setRows(result.data || []); }
   };
-  useEffect(load, [trainer]);
+  useEffect(() => { load(); }, [trainer]);
   const all = rows && rows.length ? rows : ARTICLES.map(x => ({ ...x, status: "veroeffentlicht" }));
   const pub = byDate(all.filter(x => x.status === "veroeffentlicht"));
   const drafts = trainer ? byDate(all.filter(x => x.status === "entwurf")) : [];
@@ -152,12 +167,17 @@ function Artikel({ trainer }) {
     if (error) setErr("Löschen hat nicht geklappt."); else { setOpen(null); load(); }
   };
   const a = all.find(x => x.id === open);
+  const hasEnglish = x => typeof x.title_en === "string" && !!x.title_en.trim() && typeof x.body_en === "string" && !!x.body_en.trim();
+  const articleTitle = x => lang === "en" && hasEnglish(x) ? x.title_en : translate(x.title,lang);
+  const articleBody = x => lang === "en" ? (hasEnglish(x) ? x.body_en : englishArticleBody(x)) : null;
+  const localBody = a ? articleBody(a) : null;
   if (a) return (
     <>
       <Btn testID="artikel-zurueck" ghost label="Zurück" onPress={() => setOpen(null)} />
       <Text style={[s.kicker, { marginTop: 18 }]}>{a.status === "entwurf" ? "ENTWURF · " : ""}{a.topic.toUpperCase()} · {fmtIso(a.date)}</Text>
-      <Text style={s.h1}>{a.title}</Text>
-      {a.body.split("\n\n").map((p, i) => <Text key={i} style={[s.p, { marginTop: 12 }]}>{p}</Text>)}
+      <OriginalText style={s.h1}>{articleTitle(a)}</OriginalText>
+      {lang === "en" && !localBody ? <Text style={[s.small, { marginTop: 10 }]}>Dieser Artikel ist derzeit nur auf Deutsch verfügbar.</Text> : null}
+      {(localBody || a.body).split("\n\n").map((p, i) => <OriginalText key={i} style={[s.p, { marginTop: 12 }]}>{p}</OriginalText>)}
       {trainer && rows ? (
         <View style={{ marginTop: 20 }}>
           {err ? <Text style={[s.small, { color: "#ff5a4d", marginBottom: 8 }]}>{err}</Text> : null}
@@ -171,11 +191,11 @@ function Artikel({ trainer }) {
     </>
   );
   const item = x => (
-    <Pressable key={x.id} testID={"artikel-" + x.id} accessibilityRole="button" accessibilityLabel={x.title} onPress={() => setOpen(x.id)}>
+    <Pressable key={x.id} testID={"artikel-" + x.id} accessibilityRole="button" accessibilityLabel={articleTitle(x)} onPress={() => setOpen(x.id)}>
       <Card style={x.status === "entwurf" ? { borderColor: "#ffc533" } : null}>
         <Text style={[s.kicker, x.status === "entwurf" && { color: "#ffc533" }]}>{x.status === "entwurf" ? "ENTWURF · " : ""}{x.topic.toUpperCase()} · {fmtIso(x.date)}</Text>
-        <Text style={s.title}>{x.title}</Text>
-        <Text style={s.small} numberOfLines={2}>{x.body.split("\n\n")[0]}</Text>
+        <OriginalText style={s.title}>{articleTitle(x)}</OriginalText>
+        <OriginalText style={s.small} numberOfLines={2}>{(articleBody(x) || x.body).split("\n\n")[0]}</OriginalText>
       </Card>
     </Pressable>
   );
@@ -764,7 +784,7 @@ function Essen({ session, profile, reloadProfile }) {
       {items.length === 0 ? <Text style={[s.small, { marginBottom: 12 }]}>Für diesen Tag ist noch nichts eingetragen.</Text> : items.map(x => (
         <Card key={x.id} style={s.row}>
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={s.title}>{x.name}</Text>
+            <OriginalText style={s.title}>{x.name}</OriginalText>
             <Text style={s.small}>{Math.round(x.kcal)} kcal · E {Math.round(x.p)} g · K {Math.round(x.c)} g · F {Math.round(x.f)} g</Text>
           </View>
           <Pressable testID={"essen-loeschen-" + x.id} accessibilityRole="button" accessibilityLabel={"Eintrag " + x.name + " löschen"} onPress={() => remove(x)} style={s.dayBtn}>
@@ -855,7 +875,7 @@ function Wuensche({ uid, trainer }) {
         <View key={w.id} style={s.listRow}>
           <Ionicons name={WISH[w.kind][1]} size={18} color={C.lime} style={{ marginRight: 10, marginTop: 3 }} />
           <View style={{ flex: 1, paddingRight: 6 }}>
-            <Text style={s.p}>{w.text}</Text>
+            <OriginalText style={s.p}>{w.text}</OriginalText>
             <Text style={s.small}>{WISH[w.kind][0]}{w.kind === "wunsch" ? " · " + w.progress + " % erreicht" : ""}</Text>
             {w.kind === "wunsch" ? <View style={s.bar}><View style={[s.barFill, { width: w.progress + "%" }]} /></View> : null}
           </View>
@@ -900,14 +920,14 @@ function KundenPlaene({ uid, trainer }) {
         <View key={pl.id} style={{ marginTop: 12 }}>
           <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.p, { fontWeight: "700" }]}>{pl.title}</Text>
-              {pl.day ? <Text style={s.small}>{pl.day}</Text> : null}
+              <OriginalText style={[s.p, { fontWeight: "700" }]}>{pl.title}</OriginalText>
+              {pl.day ? <OriginalText style={s.small}>{pl.day}</OriginalText> : null}
             </View>
             {trainer ? <IconBtn testID={"plan-loeschen-" + pl.id} icon="trash" label={"Plan " + pl.title + " löschen"} onPress={() => del(pl)} /> : null}
           </View>
           {(Array.isArray(pl.exercises) ? pl.exercises : []).map((x, i) => (
             <View key={i} style={s.planRow}>
-              <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{String(x.name || "")}</Text>
+              <OriginalText style={[s.p, { flex: 1, paddingRight: 10 }]}>{String(x.name || "")}</OriginalText>
               <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{line(x)}</Text>
             </View>
           ))}
@@ -920,7 +940,7 @@ function KundenPlaene({ uid, trainer }) {
           <Field testID="plan-tag" label="Wann (optional)" value={day} onChangeText={setDay} placeholder="z. B. Montag und Donnerstag" />
           {ex.map((x, i) => (
             <View key={i} style={s.planRow}>
-              <Text style={[s.p, { flex: 1 }]}>{x.name}</Text>
+              <OriginalText style={[s.p, { flex: 1 }]}>{x.name}</OriginalText>
               <Text style={[s.small, { marginRight: 6 }]}>{line(x)}</Text>
               <IconBtn icon="close" label={"Übung " + x.name + " entfernen"} onPress={() => setEx(ex.filter((_, k) => k !== i))} />
             </View>
@@ -1120,7 +1140,7 @@ function KundeDetail({ c, back, reload }) {
         <Text style={s.small}>{total} kcal{c.kcal_goal ? " von " + c.kcal_goal : ""}</Text>
         {(food || []).map(x => (
           <View key={x.id} style={s.planRow}>
-            <Text style={[s.p, { flex: 1, paddingRight: 10 }]}>{x.name}</Text>
+            <OriginalText style={[s.p, { flex: 1, paddingRight: 10 }]}>{x.name}</OriginalText>
             <Text style={[s.p, { color: C.lime, fontWeight: "700" }]}>{Math.round(Number(x.kcal))} kcal</Text>
           </View>
         ))}
@@ -1183,6 +1203,7 @@ function Datenschutz() {
 }
 
 function Konto({ session, profile }) {
+  const lang = useLanguage();
   const [mode, setMode] = useState("login");
   const [name, setName] = useState(""), [mail, setMail] = useState(""), [pw, setPw] = useState("");
   const [msg, setMsg] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
@@ -1208,7 +1229,7 @@ function Konto({ session, profile }) {
       <H2 a="DEIN" b="KONTO" />
       <Card>
         <Text testID="konto-name" style={s.title}>{(profile && profile.name) || "Angemeldet"}</Text>
-        <Text style={s.small}>{session.user.email}</Text>
+        <OriginalText style={s.small}>{session.user.email}</OriginalText>
         <Text testID="konto-status" style={[s.small, { marginTop: 8, color: C.lime }]}>
           {!profile ? "Profil wird geladen …" : profile.role === "trainer" ? "Du bist als Trainer angemeldet." : profile.active ? "Dein Konto ist freigeschaltet." : "Dein Konto wartet auf die Freischaltung durch Andy. Dein Essen kannst du schon jetzt eintragen."}
         </Text>
@@ -1244,7 +1265,7 @@ function Konto({ session, profile }) {
         <Text style={s.title}>Fragen zum Konto?</Text>
         <Text style={s.small}>Schreib Andy per WhatsApp.</Text>
         <View style={{ height: 12 }} />
-        <Btn testID="konto-whatsapp" ghost icon="logo-whatsapp" label="Per WhatsApp schreiben" onPress={() => Linking.openURL(WA)} />
+        <Btn testID="konto-whatsapp" ghost icon="logo-whatsapp" label="Per WhatsApp schreiben" onPress={() => Linking.openURL(whatsapp(lang))} />
       </Card>
       <Datenschutz />
     </>
@@ -1252,6 +1273,10 @@ function Konto({ session, profile }) {
 }
 
 export default function App() {
+  const [lang, setLang] = useState("de");
+  useEffect(() => { AsyncStorage.getItem("pa-language").then(v => { if(v === "en" || v === "de") setLang(v); }).catch(() => {}); }, []);
+  useEffect(() => { if(typeof document !== "undefined") document.documentElement.lang = lang; },[lang]);
+  const changeLanguage = v => { setLang(v); AsyncStorage.setItem("pa-language", v).catch(() => {}); };
   const [tab, setTab] = useState("start");
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -1267,11 +1292,19 @@ export default function App() {
   }, []);
   useEffect(() => { loadProfile(); }, [uid]);
   return (
+    <LanguageContext.Provider value={lang}>
     <View style={s.page}>
     <View style={s.root}>
       <StatusBar style="light" />
       <View style={s.header}>
-        <Image source={require("./assets/logo.jpg")} style={s.logo} resizeMode="contain" accessibilityLabel="Prime Athlete Performance" />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Image source={require("./assets/logo.jpg")} style={s.logo} resizeMode="contain" accessibilityLabel="Prime Athlete Performance" />
+          <View accessibilityLabel={lang === "en" ? "Language" : "Sprache"} style={{ flexDirection: "row", gap: 4 }}>
+            {[["de","DE","Deutsch"],["en","EN","English"]].map(([code,label,spoken]) => <Pressable key={code} testID={"language-"+code} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: lang===code }} onPress={()=>changeLanguage(code)} style={{paddingHorizontal:12,paddingVertical:10,borderRadius:8,borderWidth:1,borderColor:lang===code?C.lime:C.line,backgroundColor:lang===code?C.lime:C.card}}>
+              <OriginalText style={{fontWeight:"800",color:lang===code?C.on:C.ink,fontSize:13}}>{label}</OriginalText>
+            </Pressable>)}
+          </View>
+        </View>
         <View style={s.headerBar} />
       </View>
       <ScrollView key={tab} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
@@ -1283,7 +1316,7 @@ export default function App() {
       </ScrollView>
       {tab !== "start" ? <View style={s.more}>
         <Text style={s.moreText}>Mehr nutzen?</Text>
-        <Btn testID="more-whatsapp" small icon="logo-whatsapp" label="WhatsApp" onPress={() => Linking.openURL(WA)} />
+        <Btn testID="more-whatsapp" small icon="logo-whatsapp" label="WhatsApp" onPress={() => Linking.openURL(whatsapp(lang))} />
         <View style={{ width: 8 }} />
         <Btn testID="more-shop" small ghost icon="cart" label="Shop" onPress={() => Linking.openURL(SHOP)} />
       </View> : null}
@@ -1298,6 +1331,7 @@ export default function App() {
       </View>
     </View>
     </View>
+    </LanguageContext.Provider>
   );
 }
 
