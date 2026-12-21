@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, TextInput, StyleSheet, Image, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { LUNCHES, DINNERS } from "./meal-plans";
@@ -129,29 +129,66 @@ function Start({ go }) {
   );
 }
 
-function Artikel() {
+const byDate = list => list.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+
+function Artikel({ trainer }) {
   const [open, setOpen] = useState(null);
-  const a = ARTICLES.find(x => x.id === open);
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
+  const load = () => {
+    supabase.from("articles").select("id,title,topic,body,date,status").order("date", { ascending: false })
+      .then(({ data, error }) => { if (error) { setErr("Die neusten Artikel konnten nicht geladen werden."); setRows(null); } else { setErr(""); setRows(data || []); } });
+  };
+  useEffect(load, [trainer]);
+  const all = rows && rows.length ? rows : ARTICLES.map(x => ({ ...x, status: "veroeffentlicht" }));
+  const pub = byDate(all.filter(x => x.status === "veroeffentlicht"));
+  const drafts = trainer ? byDate(all.filter(x => x.status === "entwurf")) : [];
+  const setStatus = async (x, status) => {
+    const { error } = await supabase.from("articles").update({ status, date: status === "veroeffentlicht" ? dayKey(new Date()) : x.date }).eq("id", x.id);
+    if (error) setErr("Das hat nicht geklappt. Bitte nochmal versuchen."); else { setOpen(null); load(); }
+  };
+  const remove = async x => {
+    const { error } = await supabase.from("articles").delete().eq("id", x.id);
+    if (error) setErr("Löschen hat nicht geklappt."); else { setOpen(null); load(); }
+  };
+  const a = all.find(x => x.id === open);
   if (a) return (
     <>
       <Btn testID="artikel-zurueck" ghost label="Zurück" onPress={() => setOpen(null)} />
-      <Text style={[s.kicker, { marginTop: 18 }]}>{a.topic.toUpperCase()} · {fmtIso(a.date)}</Text>
+      <Text style={[s.kicker, { marginTop: 18 }]}>{a.status === "entwurf" ? "ENTWURF · " : ""}{a.topic.toUpperCase()} · {fmtIso(a.date)}</Text>
       <Text style={s.h1}>{a.title}</Text>
       {a.body.split("\n\n").map((p, i) => <Text key={i} style={[s.p, { marginTop: 12 }]}>{p}</Text>)}
+      {trainer && rows ? (
+        <View style={{ marginTop: 20 }}>
+          {err ? <Text style={[s.small, { color: "#ff5a4d", marginBottom: 8 }]}>{err}</Text> : null}
+          {a.status === "entwurf"
+            ? <Btn testID="artikel-freigeben" icon="checkmark-circle" label="Freigeben" onPress={() => setStatus(a, "veroeffentlicht")} />
+            : <Btn testID="artikel-zurueckziehen" ghost icon="eye-off" label="Zurückziehen" onPress={() => setStatus(a, "entwurf")} />}
+          <View style={{ height: 10 }} />
+          <Btn testID="artikel-loeschen" ghost icon="trash" label="Löschen" onPress={() => remove(a)} />
+        </View>
+      ) : null}
     </>
+  );
+  const item = x => (
+    <Pressable key={x.id} testID={"artikel-" + x.id} accessibilityRole="button" accessibilityLabel={x.title} onPress={() => setOpen(x.id)}>
+      <Card style={x.status === "entwurf" ? { borderColor: "#ffc533" } : null}>
+        <Text style={[s.kicker, x.status === "entwurf" && { color: "#ffc533" }]}>{x.status === "entwurf" ? "ENTWURF · " : ""}{x.topic.toUpperCase()} · {fmtIso(x.date)}</Text>
+        <Text style={s.title}>{x.title}</Text>
+        <Text style={s.small} numberOfLines={2}>{x.body.split("\n\n")[0]}</Text>
+      </Card>
+    </Pressable>
   );
   return (
     <>
+      {drafts.length ? (<>
+        <H2 a="WARTEN AUF" b="FREIGABE" />
+        <Text style={[s.small, { marginBottom: 10 }]}>Nur du siehst Entwürfe. Öffne einen Entwurf und tippe auf «Freigeben».</Text>
+        {drafts.map(item)}
+      </>) : null}
       <H2 a="GRATIS" b="ARTIKEL" />
-      {ARTICLES.map(x => (
-        <Pressable key={x.id} testID={"artikel-" + x.id} accessibilityRole="button" accessibilityLabel={x.title} onPress={() => setOpen(x.id)}>
-          <Card>
-            <Text style={s.kicker}>{x.topic.toUpperCase()} · {fmtIso(x.date)}</Text>
-            <Text style={s.title}>{x.title}</Text>
-            <Text style={s.small} numberOfLines={2}>{x.body.split("\n\n")[0]}</Text>
-          </Card>
-        </Pressable>
-      ))}
+      {err && !open ? <Text style={[s.small, { marginBottom: 10 }]}>{err}</Text> : null}
+      {pub.map(item)}
     </>
   );
 }
@@ -682,9 +719,9 @@ function Essen({ session, profile, reloadProfile }) {
   return (
     <>
       <H2 a="DEIN" b="ESSEN" />
-      <MealPlan recipes={BREAKFASTS} images={BREAKFAST_IMAGES} id="fruehstueck" title="Dein Frühstücksplan für 7 Tage" description="Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten." openLabel="7-Tage-Frühstücksplan öffnen" closeLabel="Frühstücksplan schliessen" />
-      <MealPlan recipes={LUNCHES} images={LUNCH_IMAGES} id="mittag" title="Dein Mittagessen für 7 Tage" description="Bunte, alltagstaugliche Mahlzeiten mit Gemüse, Vollkorn und abwechslungsreichen Eiweissquellen." openLabel="7-Tage-Mittagsplan öffnen" closeLabel="Mittagsplan schliessen" sources />
-      <MealPlan recipes={DINNERS} images={DINNER_IMAGES} id="abend" title="Dein Abendessen für 7 Tage" description="Wärmende, unkomplizierte Gerichte mit Gemüse, sättigenden Beilagen und verschiedenen Eiweissquellen." openLabel="7-Tage-Abendplan öffnen" closeLabel="Abendplan schliessen" sources />
+      <MealPlan recipes={BREAKFASTS} images={BREAKFAST_IMAGES} id="fruehstueck" title="Dein Frühstücksplan für 7 Tage" description="Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten." openLabel="Frühstücksplan öffnen" closeLabel="Frühstücksplan schliessen" />
+      <MealPlan recipes={LUNCHES} images={LUNCH_IMAGES} id="mittag" title="Dein Mittagessen für 7 Tage" description="Bunte, alltagstaugliche Mahlzeiten mit Gemüse, Vollkorn und abwechslungsreichen Eiweissquellen." openLabel="Mittagsplan öffnen" closeLabel="Mittagsplan schliessen" sources />
+      <MealPlan recipes={DINNERS} images={DINNER_IMAGES} id="abend" title="Dein Abendessen für 7 Tage" description="Wärmende, unkomplizierte Gerichte mit Gemüse, sättigenden Beilagen und verschiedenen Eiweissquellen." openLabel="Abendplan öffnen" closeLabel="Abendplan schliessen" sources />
       <View style={s.dayRow}>
         <Pressable testID="essen-zurueck" accessibilityRole="button" accessibilityLabel="Vorheriger Tag" onPress={() => shift(-1)} style={s.dayBtn}><Ionicons name="chevron-back" size={22} color={C.lime} /></Pressable>
         <Text testID="essen-tag" style={s.dayText}>{isToday ? "Heute" : fmt(day)}</Text>
@@ -1239,17 +1276,17 @@ export default function App() {
       </View>
       <ScrollView key={tab} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {tab === "start" && <Start go={setTab} />}
-        {tab === "artikel" && <Artikel />}
+        {tab === "artikel" && <Artikel trainer={!!(profile && profile.role === "trainer")} />}
         {tab === "plaene" && <Plaene />}
         {tab === "essen" && <Essen session={session} profile={profile} reloadProfile={loadProfile} />}
         {tab === "konto" && <Konto session={session} profile={profile} />}
       </ScrollView>
-      <View style={s.more}>
+      {tab !== "start" ? <View style={s.more}>
         <Text style={s.moreText}>Mehr nutzen?</Text>
         <Btn testID="more-whatsapp" small icon="logo-whatsapp" label="WhatsApp" onPress={() => Linking.openURL(WA)} />
         <View style={{ width: 8 }} />
         <Btn testID="more-shop" small ghost icon="cart" label="Shop" onPress={() => Linking.openURL(SHOP)} />
-      </View>
+      </View> : null}
       <View style={s.nav}>
         {TABS.map(([id, label, icon]) => (
           <Pressable key={id} testID={"tab-" + id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={s.navItem}>
@@ -1267,8 +1304,8 @@ export default function App() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#000", alignItems: "center" },
   root: { flex: 1, width: "100%", maxWidth: 560, backgroundColor: C.bg },
-  header: { paddingTop: 58, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: "#000" },
-  logo: { width: 190, height: 74 },
+  header: { paddingTop: Platform.OS === "web" ? 14 : 58, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: "#000" },
+  logo: { width: 160, height: 62 },
   heroBox: { minHeight: 400, justifyContent: "flex-end", marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: C.lime, overflow: "hidden", backgroundColor: "#000" },
   heroImg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   heroFade: {},
