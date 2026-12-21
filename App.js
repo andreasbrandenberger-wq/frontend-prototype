@@ -124,10 +124,28 @@ function KidsBoxingBooking() {
   );
 }
 
+// One-off boxing trial: hide once the session has ended (Zurich local time).
+function BoxingTrialButton() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  if (Date.now() >= Date.parse("2026-12-30T15:30:00+01:00")) return null;
+  const message = en
+    ? "Hi Andy, I'd like to request a place at the boxing trial session in Rümlang on Wednesday, 30 December 2026, 14:30–15:30 (CHF 15)."
+    : "Hallo Andy, ich möchte einen Platz beim Box-Schnuppertraining in Rümlang am Mittwoch, 30. Dezember 2026, 14:30–15:30 Uhr (CHF 15) anfragen.";
+  return <Card style={{ borderColor: C.lime, marginTop: 10 }}>
+    <Text style={s.kicker}>{en ? "BOXING TRIAL SESSION" : "SCHNUPPERTRAINING BOXEN"}</Text>
+    <Text style={s.title}>{en ? "Wednesday, 30 December 2026" : "Mittwoch, 30. Dezember 2026"}</Text>
+    <Text style={[s.p, {marginVertical: 6}]}>{en ? "14:30–15:30 · Rümlang · CHF 15 · Beginners welcome" : "14:30–15:30 Uhr · Rümlang · CHF 15 · Keine Vorkenntnisse nötig"}</Text>
+    <Btn testID="boxing-trial-dec30" icon="logo-whatsapp" label={en ? "30 Dec: Request a place" : "30.12. – Platz anfragen"} onPress={() => Linking.openURL("https://wa.me/41763388153?text=" + encodeURIComponent(message))} />
+    <Text style={[s.small, {marginTop: 8}]}>{en ? "Andy confirms your place." : "Andy bestätigt deinen Platz."}</Text>
+  </Card>;
+}
+
 function Booking() {
   const lang = useLanguage();
   return <>
     <Text style={[s.h1, { marginVertical: 12 }]}>{lang === "en" ? "Book a session" : "Termin buchen"}</Text>
+    <BoxingTrialButton />
     <BookingCard />
     <KidsBoxingBooking />
     <Card>
@@ -164,6 +182,8 @@ function Start({ go }) {
           <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
         </View>
       </View>
+
+      <BoxingTrialButton />
 
       <H2 a="FÜR" b="WEN?" />
       <View style={s.grid}>
