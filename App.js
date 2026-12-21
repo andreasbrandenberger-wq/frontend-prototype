@@ -12,7 +12,9 @@ import { supabase } from "./supabase";
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
 const SHOP = "https://www.prime-athlete.ch";
-const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["essen", "Essen", "restaurant"], ["konto", "Konto", "person"]];
+// Use the existing store booking product, so both entry points use the same slot inventory.
+const bookingURL = (lang, trial = false) => "https://paperformance.ch" + (lang === "en" ? "/en" : "") + (trial ? "/pages/termin-buchen#probetraining" : "/products/termin-buchen-60-minuten");
+const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], ["plaene", "Pläne", "barbell"], ["essen", "Essen", "restaurant"], ["buchen", "Buchen", "calendar"], ["konto", "Konto", "person"]];
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 function nextWednesdays(n) {
@@ -63,6 +65,46 @@ function Gruppe({ g, back }) {
   );
 }
 
+function BookingCard({ compact = false }) {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const [error, setError] = useState(false);
+  const open = async (trial = false) => {
+    setError(false);
+    try { await Linking.openURL(bookingURL(lang, trial)); }
+    catch { setError(true); }
+  };
+  return (
+    <Card style={{ borderColor: C.lime }}>
+      <Text style={s.kicker}>{en ? "BOOK ONLINE" : "ONLINE BUCHEN"}</Text>
+      <Text style={s.title}>{en ? "In-person 1:1 training & coaching" : "1:1 Training & Beratung vor Ort"}</Text>
+      <OriginalText style={[s.price, { marginVertical: 6 }]}>CHF 80 / 60 {en ? "min" : "Min."}</OriginalText>
+      <Text style={s.p}>{en ? "Choose an available date, time, type of training and your preferred location. Book on paperformance.ch with no membership." : "Wähle einen freien Tag, eine Uhrzeit, deine Trainingsart und deinen Wunschort. Buchung auf paperformance.ch, ohne Abo."}</Text>
+      <View style={{ height: 12 }} />
+      <Btn testID={compact ? "konto-booking-website" : "booking-website"} icon="calendar" label={en ? "View times & book" : "Freie Termine buchen"} onPress={() => open(false)} />
+      {!compact && <>
+        <View style={{ height: 10 }} />
+        <Btn testID="booking-trial" ghost icon="chatbubble-ellipses" label={en ? "Request a trial session" : "Probetraining anfragen"} onPress={() => open(true)} />
+      </>}
+      <Text style={[s.small, { marginTop: 10 }]}>{en ? "The website opens in your browser. Availability and checkout are handled by the same booking system as on the website." : "Die Website öffnet sich im Browser. Freie Zeiten und Bezahlung laufen über dasselbe Buchungssystem wie auf der Website."}</Text>
+      {error && <Text style={[s.small, { color: RED, marginTop: 8 }]}>{en ? "The booking page could not be opened. Please try again." : "Die Buchungsseite konnte nicht geöffnet werden. Bitte versuche es nochmals."}</Text>}
+    </Card>
+  );
+}
+function Booking() {
+  const lang = useLanguage();
+  return <>
+    <Text style={[s.h1, { marginVertical: 12 }]}>{lang === "en" ? "Book a session" : "Termin buchen"}</Text>
+    <BookingCard />
+    <Card>
+      <Text style={s.title}>{lang === "en" ? "Online training" : "Online-Training"}</Text>
+      <Text style={s.p}>{lang === "en" ? "Online personal training CHF 40 / 60 min. Live group training CHF 5. Contact Andy to arrange an online session." : "Online Personal Training CHF 40 / 60 Min. Live-Gruppentraining CHF 5. Melde dich bei Andy für deinen Online-Termin."}</Text>
+      <View style={{height: 12}} />
+      <Btn testID="booking-whatsapp" ghost icon="logo-whatsapp" label={lang === "en" ? "Message Andy" : "Andy per WhatsApp schreiben"} onPress={() => Linking.openURL(whatsapp(lang))} />
+    </Card>
+  </>;
+}
+
 function Start({ go }) {
   const lang = useLanguage();
   const weds = nextWednesdays(2);
@@ -81,7 +123,9 @@ function Start({ go }) {
           <Text style={s.hero}>DEIN TRAINING.{"\n"}<Text style={{ color: C.lime }}>DEIN ZIEL.</Text></Text>
           <Text style={s.p}>Online Personal Training, Ernährungsberatung und Live-Trainings mit Andy Brandenberger.</Text>
           <View style={{ height: 14 }} />
-          <Btn testID="cta-whatsapp" icon="logo-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(whatsapp(lang))} />
+          <Btn testID="cta-booking" icon="calendar" label={lang === "en" ? "Book a session" : "Termin buchen"} onPress={() => go("buchen")} />
+          <View style={{ height: 10 }} />
+          <Btn testID="cta-whatsapp" ghost icon="logo-whatsapp" label="Per WhatsApp anmelden" onPress={() => Linking.openURL(whatsapp(lang))} />
           <View style={{ height: 10 }} />
           <Btn testID="cta-plaene" ghost icon="barbell" label="Gratis-Pläne ansehen" onPress={() => go("plaene")} />
         </View>
@@ -1058,6 +1102,7 @@ function nextDays(n, onlyWed) {
 const HOURS = Array.from({ length: 15 }, (_, i) => pad(7 + i) + ":00");
 
 function Termine({ uid, trainer, active }) {
+  const lang = useLanguage();
   const [rows, load, err, setErr] = useRows("sessions", uid, "id,starts_at,minutes,kind,status,video_link", "starts_at", true);
   const [kind, setKind] = useState("pt"), [mins, setMins] = useState(60), [day, setDay] = useState(""), [time, setTime] = useState(""), [busy, setBusy] = useState(false);
   const [links, setLinks] = useState({});
@@ -1099,7 +1144,8 @@ function Termine({ uid, trainer, active }) {
   };
   return (
     <Card>
-      <Text style={s.title}>Termine</Text>
+      <Text style={s.title}>{trainer ? "Termine" : lang === "en" ? "Online appointment requests" : "Online-Terminanfragen"}</Text>
+      {!trainer && <Text style={[s.small, { marginBottom: 8 }]}>{lang === "en" ? "These are your existing app-based online requests, not confirmed website bookings." : "Hier siehst du deine Online-Anfragen aus der App, nicht die gebuchten Website-Termine."}</Text>}
       {rows === null ? <Text style={s.small}>Wird geladen …</Text> : upcoming.length === 0 ? <Text style={s.small}>Keine kommenden Termine.</Text> : upcoming.map(x => (
         <View key={x.id} style={[s.listRow, { flexDirection: "column", alignItems: "stretch" }]}>
           <View style={s.row}>
@@ -1150,6 +1196,7 @@ function MeinBereich({ uid, active }) {
   return (
     <>
       <H2 a="MEIN" b="TRAINING" />
+      <BookingCard compact />
       <Termine uid={uid} active={active} />
       <KundenPlaene uid={uid} />
       <Wuensche uid={uid} />
@@ -1354,6 +1401,7 @@ export default function App() {
         {tab === "artikel" && <Artikel trainer={!!(profile && profile.role === "trainer")} />}
         {tab === "plaene" && <Plaene />}
         {tab === "essen" && <Essen session={session} profile={profile} reloadProfile={loadProfile} />}
+        {tab === "buchen" && <Booking />}
         {tab === "konto" && <Konto session={session} profile={profile} />}
       </ScrollView>
       {tab !== "start" ? <View style={s.more}>
@@ -1364,10 +1412,10 @@ export default function App() {
       </View> : null}
       <View style={s.nav}>
         {TABS.map(([id, label, icon]) => (
-          <Pressable key={id} testID={"tab-" + id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={s.navItem}>
+          <Pressable key={id} testID={"tab-" + id} accessibilityRole="tab" accessibilityLabel={id === "buchen" && lang === "en" ? "Book" : label} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={s.navItem}>
             <View style={[s.navMark, tab === id && { backgroundColor: C.lime }]} />
             <Ionicons name={tab === id ? icon : icon + "-outline"} size={24} color={tab === id ? C.lime : C.mute} />
-            <Text style={[s.navText, tab === id && { color: C.lime, fontWeight: "700" }]}>{label}</Text>
+            <Text style={[s.navText, tab === id && { color: C.lime, fontWeight: "700" }]}>{id === "buchen" && lang === "en" ? "Book" : label}</Text>
           </Pressable>
         ))}
       </View>
