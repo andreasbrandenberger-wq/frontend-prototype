@@ -7,6 +7,7 @@ import { englishArticleBody } from "./article-translations";
 import { Ionicons } from "@expo/vector-icons";
 import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { LUNCHES, DINNERS } from "./meal-plans";
+import { GYM_GROUPS } from "./gym-exercises";
 import { supabase } from "./supabase";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
@@ -587,6 +588,55 @@ const PLAN_CATEGORIES = [
   { id: "combat", title: "Kampfsport", detail: "Box-Fitness & Kondition", icon: "fitness", existing: ["Box-Fitness für zuhause"], weeks: [] },
 ];
 
+function GymExerciseLibrary() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const [open, setOpen] = useState(null);
+  const pick = pair => pair[en ? 1 : 0];
+  return (
+    <View testID="gym-exercise-library">
+      <H2 a={en ? "GYM" : "GYM"} b={en ? "EXERCISES" : "ÜBUNGEN"} />
+      <Text style={[s.small, { marginBottom: 12 }]}>{en
+        ? "48 exercise options by muscle group. Choose a suitable selection, not all exercises in one session. Start with light weights and 1–2 sets, and progress to 2–3 sets as tolerated. Repetitions for unilateral movements are per side."
+        : "48 Übungsvarianten nach Muskelgruppe. Wähle passende Übungen, nicht alle in einer Einheit. Beginne mit leichtem Gewicht und 1–2 Sätzen, steigere bei Bedarf auf 2–3 Sätze. Einseitige Übungen gelten pro Seite."}</Text>
+      {GYM_GROUPS.map(group => (
+        <Card key={group.id}>
+          <Pressable testID={"gym-group-" + group.id} accessibilityRole="button"
+            accessibilityLabel={pick(group.name)} accessibilityState={{ expanded: open === group.id }}
+            onPress={() => setOpen(current => current === group.id ? null : group.id)}
+            style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4 }}>
+            <View style={{ flex: 1 }}>
+              <OriginalText style={s.title}>{pick(group.name)}</OriginalText>
+              <OriginalText style={s.small}>{group.exercises.length} {en ? "exercises" : "Übungen"}</OriginalText>
+            </View>
+            <Ionicons name={open === group.id ? "chevron-up" : "chevron-down"} size={22} color={C.lime} />
+          </Pressable>
+          {open === group.id && (
+            <View style={{ marginTop: 12 }}>
+              <View style={{ flexDirection: "row", justifyContent: "center", marginBottom: 10 }}>
+                <MuscleFigure zones={group.zones} /><MuscleFigure zones={group.zones} back />
+              </View>
+              {group.exercises.map(([deName, enName, deCue, enCue, reps], i) => (
+                <View key={deName} style={[s.planRow, { alignItems: "flex-start" }]}>
+                  <OriginalText style={{ color: C.lime, width: 22, fontWeight: "800" }}>{i + 1}</OriginalText>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <OriginalText style={[s.p, { fontWeight: "700" }]}>{en ? enName : deName}</OriginalText>
+                    <OriginalText style={s.small}>{en ? enCue : deCue}</OriginalText>
+                  </View>
+                  <OriginalText style={[s.p, { color: C.lime, fontWeight: "700", textAlign: "right", maxWidth: 84 }]}>{reps.endsWith(" s") ? reps.replace(" s", en ? " sec" : " Sek.") : reps + (en ? " reps" : " Wdh.")}</OriginalText>
+                </View>
+              ))}
+            </View>
+          )}
+        </Card>
+      ))}
+      <OriginalText style={[s.small, { marginTop: 6 }]}>{en
+        ? "Warm up before training. Rest 60–120 seconds between sets (longer if needed). Ask a trainer to show you unfamiliar exercises. Stop if you feel pain, dizziness or discomfort."
+        : "Wärme dich vor dem Training auf. Pausiere 60–120 Sekunden zwischen den Sätzen, bei Bedarf länger. Lass dir unbekannte Übungen von einem Trainer zeigen. Bei Schmerzen, Schwindel oder Unwohlsein sofort aufhören."}</OriginalText>
+    </View>
+  );
+}
+
 function Plaene() {
   const [category, setCategory] = useState(null);
   const chosen = PLAN_CATEGORIES.find(item => item.id === category);
@@ -675,6 +725,7 @@ function Plaene() {
           </Card>
         );
       })}
+      {category === "gym" ? <GymExerciseLibrary /> : null}
       {category === "kids" ? <KidsExerciseCards /> : null}
       {visibleWeeks.length > 0 ? <H2 a="DEIN" b={category === "kids" ? "SPIELPLAN" : "WOCHENPLAN"} /> : null}
       {visibleWeeks.map(plan => <WeeklyPlan key={plan.id} plan={plan} />)}
