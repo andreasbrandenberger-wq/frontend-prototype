@@ -817,7 +817,29 @@ function MealPlan({ recipes, images, title, description, id, openLabel, closeLab
   );
 }
 
-// Reuse the published bilingual Christmas article; no duplicate recipe data.
+// Illustrate the published bilingual Christmas article without duplicating its recipes.
+const CHRISTMAS_PHOTOS = [
+  { heading: /^(?:VORSPEISE|STARTER|APPETI[ZS]ER)\b/i, source: require("./assets/christmas-starter.jpg"), de: "Randensalat mit Hüttenkäse und Baumnüssen", en: "Beetroot salad with cottage cheese and walnuts" },
+  { heading: /^(?:HAUPTGANG|MAIN COURSE|MAIN DISH|MAIN)\b/i, source: require("./assets/christmas-main.jpg"), de: "Rosmarin-Poulet mit Ofenkartoffeln und Wintergemüse", en: "Rosemary chicken with roast potatoes and winter vegetables" },
+  { heading: /^(?:DESSERT|NACHSPEISE)\b/i, source: require("./assets/christmas-dessert.jpg"), de: "Bratapfel mit Zimtquark und Baumnüssen", en: "Baked apple with cinnamon quark and walnuts" },
+];
+
+function ChristmasMenuBody({ body, en }) {
+  const sections = body.split(/\n+(?=\s*(?:VORSPEISE|HAUPTGANG|DESSERT|NACHSPEISE|STARTER|APPETI[ZS]ER|MAIN COURSE|MAIN DISH|MAIN)\b)/i);
+  return <>
+    {sections.map((section, i) => {
+      const photo = CHRISTMAS_PHOTOS.find(item => item.heading.test(section.trim()));
+      const paragraphs = section.split(/\n\n+/);
+      return <View key={i} style={{ marginTop: 12 }}>
+        {photo && <Image source={photo.source} testID={"christmas-photo-" + CHRISTMAS_PHOTOS.indexOf(photo)} style={{ width: "100%", aspectRatio: 4 / 5, borderRadius: 12, marginBottom: 10 }} resizeMode="cover"
+          accessibilityLabel={(en ? photo.en : photo.de) + (en ? " (serving suggestion)" : " (Serviervorschlag)")} />}
+        {paragraphs.map((paragraph, j) => <OriginalText key={j} style={[s.p, { marginTop: j ? 12 : 0 }]}>{paragraph}</OriginalText>)}
+      </View>;
+    })}
+    <OriginalText style={[s.small, { marginTop: 12 }]}>{en ? "Illustrations are serving suggestions." : "Bilder sind Serviervorschläge."}</OriginalText>
+  </>;
+}
+
 function ChristmasMenu() {
   const lang = useLanguage();
   const en = lang === "en";
@@ -853,7 +875,7 @@ function ChristmasMenu() {
         <OriginalText style={[s.small, { marginVertical: 12 }]}>{en ? "The menu could not be loaded. Please try again." : "Das Menü konnte nicht geladen werden. Bitte versuche es nochmals."}</OriginalText>
         <Btn small ghost label={en ? "Try again" : "Erneut laden"} onPress={load} />
       </>}
-      {article && (en && !article.body_en ? <OriginalText style={s.small}>The English version is not available yet.</OriginalText> : (en ? article.body_en : article.body).split("\n\n").map((paragraph,i) => <OriginalText key={i} style={[s.p, { marginTop: 12 }]}>{paragraph}</OriginalText>))}
+      {article && (en && !article.body_en ? <OriginalText style={s.small}>The English version is not available yet.</OriginalText> : <ChristmasMenuBody body={en ? article.body_en : article.body} en={en} />)}
     </View>}
   </Card>;
 }
