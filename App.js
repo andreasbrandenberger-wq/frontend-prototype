@@ -9,6 +9,7 @@ import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { LUNCHES, DINNERS } from "./meal-plans";
 import { GYM_GROUPS } from "./gym-exercises";
 import { supabase } from "./supabase";
+import TrainingPasses, { TrainingPassSummary } from "./training-passes";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
@@ -1322,6 +1323,7 @@ function MeinBereich({ uid, active }) {
     <>
       <H2 a="MEIN" b="TRAINING" />
       <BookingCard compact />
+      <TrainingPasses key={uid} uid={uid} />
       <Termine uid={uid} active={active} />
       <KundenPlaene uid={uid} />
       <Wuensche uid={uid} />
@@ -1349,6 +1351,7 @@ function KundeDetail({ c, back, reload }) {
       <Btn testID="kunde-aktiv" small ghost icon={active ? "lock-closed" : "lock-open"} label={active ? "Sperren" : "Freischalten"} onPress={toggle} />
       <Err t={err} />
       <View style={{ height: 12 }} />
+      <TrainingPasses key={c.id} uid={c.id} trainer />
       <Card>
         <Text style={s.title}>Essen heute</Text>
         <Text style={s.small}>{total} kcal{c.kcal_goal ? " von " + c.kcal_goal : ""}</Text>
@@ -1369,6 +1372,7 @@ function KundeDetail({ c, back, reload }) {
 
 function Kunden() {
   const [list, setList] = useState(null), [req, setReq] = useState({}), [food, setFood] = useState({}), [open, setOpen] = useState(null), [err, setErr] = useState("");
+  const [passCards, setPassCards] = useState({});
   const load = async () => {
     const a = await supabase.from("profiles").select("id,name,active,kcal_goal").eq("role", "client").order("name");
     const b = await supabase.from("sessions").select("user_id").eq("status", "angefragt").gte("starts_at", new Date().toISOString());
@@ -1377,6 +1381,14 @@ function Kunden() {
     const r = {}; (b.data || []).forEach(x => { r[x.user_id] = (r[x.user_id] || 0) + 1; });
     const k = {}; (f.data || []).forEach(x => { k[x.user_id] = (k[x.user_id] || 0) + Number(x.kcal); });
     setErr(""); setReq(r); setFood(k); setList(a.data || []);
+    // Keep the existing client list usable even if the optional card summary is unavailable.
+    try {
+      const p = await supabase.from("training_passes").select("id,user_id,kind,used_sessions,created_at").order("created_at", { ascending: false });
+      if (p.error) throw p.error;
+      const grouped = {};
+      (p.data || []).forEach(card => { (grouped[card.user_id] ||= []).push(card); });
+      setPassCards(grouped);
+    } catch (_) { setPassCards({}); }
   };
   useEffect(() => { load(); }, []);
   const c = (list || []).find(x => x.id === open);
@@ -1391,6 +1403,7 @@ function Kunden() {
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={s.title}>{x.name || "Ohne Namen"}</Text>
               <Text style={s.small}>Heute {Math.round(food[x.id] || 0)} kcal · {x.active ? "freigeschaltet" : "wartet auf Freischaltung"}</Text>
+              <TrainingPassSummary cards={passCards[x.id]} />
               {req[x.id] ? <Text style={[s.small, { color: C.lime, fontWeight: "700" }]}>{req[x.id] === 1 ? "1 Terminanfrage" : req[x.id] + " Terminanfragen"}</Text> : null}
             </View>
             <Ionicons name="chevron-forward" size={22} color={C.lime} />

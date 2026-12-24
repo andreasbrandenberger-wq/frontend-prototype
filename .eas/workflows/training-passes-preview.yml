@@ -1,0 +1,9 @@
+name: Training passes preview
+
+jobs:
+  preview:
+    type: deploy
+    name: Preview training passes
+    environment: production
+    params:
+      prod: false
