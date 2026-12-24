@@ -19,7 +19,8 @@ const TABS = [["start", "Start", "home"], ["artikel", "Artikel", "newspaper"], [
 const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 const LIVE_FIRST_DAY = "2027-01-06";
-const liveTrainingURL = "https://paperformance.ch/pages/live-training";
+const coursePageURL = (lang, handle) => "https://paperformance.ch" + (lang === "en" ? "/en" : "") + "/pages/" + handle;
+const liveTrainingURL = lang => coursePageURL(lang, "live-training");
 const fmt = d => `${DAYS[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`;
 const fmtIso = s => { const [y, m, d] = s.split("-"); return `${+d}.${+m}.${y}`; };
 
@@ -116,8 +117,52 @@ function KidsBoxingBooking() {
         <View style={{height: 10}} />
         <Btn testID={"kids-boxing-" + day.id} icon="logo-whatsapp" ghost label={en ? "Request a place" : "Platz anfragen"} onPress={() => ask(day)} />
       </View>)}
+      <View style={{ height: 8 }} />
+      <Btn testID="kids-boxing-details" icon="information-circle" ghost label={en ? "Course details on the website" : "Kursdetails auf der Website"} onPress={async () => { setError(false); try { await Linking.openURL(coursePageURL(lang, "kinderboxen-ruemlang")); } catch { setError(true); } }} />
       <Text style={[s.small, {marginTop: 8}]}>{en ? "Andy confirms availability and participation. No payment or reservation is made by the app." : "Andy bestätigt die Verfügbarkeit und Teilnahme. Die Anfrage reserviert noch keinen Platz."}</Text>
-      {error && <Text style={[s.small, {color: RED, marginTop: 8}]}>{en ? "WhatsApp could not be opened. Please try again." : "WhatsApp konnte nicht geöffnet werden. Bitte versuche es nochmals."}</Text>}
+      {error && <Text style={[s.small, {color: RED, marginTop: 8}]}>{en ? "The link could not be opened. Please try again." : "Der Link konnte nicht geöffnet werden. Bitte versuche es nochmals."}</Text>}
+    </Card>
+  );
+}
+
+function SelfDefenceBooking() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const [error, setError] = useState(false);
+  const courses = [
+    {
+      id: "kids", title: en ? "Kids self-defence · ages 5–10" : "Kinder-Selbstverteidigung · 5–10 Jahre",
+      time: en ? "Wednesday · 13:30–14:30 · from 6 Jan 2027" : "Mittwoch · 13:30–14:30 · ab 6. Januar 2027",
+      handle: "selbstverteidigung-kinder-ruemlang",
+      message: en ? "Hi Andy, I'd like to ask about a place in kids self-defence on Wednesday 13:30–14:30 in Rümlang (CHF 15 per session)." : "Hallo Andy, ich möchte einen Platz in der Kinder-Selbstverteidigung am Mittwoch von 13:30 bis 14:30 Uhr in Rümlang (CHF 15 pro Training) anfragen."
+    },
+    {
+      id: "women", title: en ? "Women's self-defence · ages 16+" : "Frauen-Selbstverteidigung · ab 16 Jahren",
+      time: en ? "Saturday · 11:00–12:00" : "Samstag · 11:00–12:00 Uhr",
+      handle: "selbstverteidigung-frauen-ruemlang",
+      message: en ? "Hi Andy, I'd like to ask about a place in women's self-defence on Saturday 11:00–12:00 in Rümlang (CHF 15 per session)." : "Hallo Andy, ich möchte einen Platz in der Frauen-Selbstverteidigung am Samstag von 11:00 bis 12:00 Uhr in Rümlang (CHF 15 pro Training) anfragen."
+    }
+  ];
+  const open = async url => {
+    setError(false);
+    try { await Linking.openURL(url); } catch { setError(true); }
+  };
+  return (
+    <Card>
+      <Text style={s.kicker}>{en ? "GROUP TRAINING · IN PERSON" : "GRUPPENTRAINING · VOR ORT"}</Text>
+      <Text style={s.title}>{en ? "Self-defence in Rümlang" : "Selbstverteidigung in Rümlang"}</Text>
+      <OriginalText style={[s.price, { marginVertical: 6 }]}>{en ? "CHF 15 per session" : "CHF 15 pro Training"}</OriginalText>
+      <Text style={s.small}>Moving Dance · Glattalstrasse 232 · 8153 Rümlang</Text>
+      {courses.map(course => <View key={course.id} style={[s.listRow, { flexDirection: "column", alignItems: "stretch" }]}>
+        <Text style={s.title}>{course.title}</Text>
+        <Text style={s.small}>{course.time}</Text>
+        <View style={{ height: 10 }} />
+        <Btn testID={"self-defence-ask-" + course.id} icon="logo-whatsapp" label={en ? "Request a place" : "Platz anfragen"} onPress={() => open("https://wa.me/41763388153?text=" + encodeURIComponent(course.message))} />
+        <View style={{ height: 8 }} />
+        <Btn testID={"self-defence-details-" + course.id} icon="information-circle" ghost label={en ? "Course details on the website" : "Kursdetails auf der Website"} onPress={() => open(coursePageURL(lang, course.handle))} />
+      </View>)}
+      <Text style={[s.small, { marginTop: 8 }]}>{en ? "Andy confirms availability and participation. No payment or reservation is made by the app." : "Andy bestätigt die Verfügbarkeit und Teilnahme. Die Anfrage reserviert noch keinen Platz."}</Text>
+      {error && <Text style={[s.small, { color: RED, marginTop: 8 }]}>{en ? "The link could not be opened. Please try again." : "Der Link konnte nicht geöffnet werden. Bitte versuche es nochmals."}</Text>}
     </Card>
   );
 }
@@ -146,11 +191,12 @@ function Booking() {
     <BoxingTrialButton />
     <BookingCard />
     <KidsBoxingBooking />
+    <SelfDefenceBooking />
     <Card>
       <Text style={s.title}>{lang === "en" ? "Online training" : "Online-Training"}</Text>
       <Text style={s.p}>{lang === "en" ? "Online personal training CHF 40 / 60 min. Live group training starts 6 January 2027, CHF 5 per session." : "Online Personal Training CHF 40 / 60 Min. Live-Gruppentraining ab 6. Januar 2027 für CHF 5 pro Termin."}</Text>
       <View style={{height: 12}} />
-      <Btn testID="booking-live-schedule" icon="calendar" label={lang === "en" ? "Live training dates & registration" : "Live-Termine & Anmeldung"} onPress={() => Linking.openURL(liveTrainingURL)} />
+      <Btn testID="booking-live-schedule" icon="calendar" label={lang === "en" ? "Live training dates & registration" : "Live-Termine & Anmeldung"} onPress={() => Linking.openURL(liveTrainingURL(lang))} />
       <View style={{height: 10}} />
       <Btn testID="booking-whatsapp" ghost icon="logo-whatsapp" label={lang === "en" ? "Message Andy" : "Andy per WhatsApp schreiben"} onPress={() => Linking.openURL(whatsapp(lang))} />
     </Card>
@@ -211,7 +257,7 @@ function Start({ go }) {
       <Card style={{borderColor: C.lime}}>
         <Text style={s.title}>{lang === "en" ? "Online live training · CHF 5" : "Online live trainieren · CHF 5"}</Text>
         <Text style={[s.p, {marginVertical: 8}]}>{lang === "en" ? "Starts 6 January 2027. See current dates and register on the website." : "Start ab 6. Januar 2027. Aktuelle Termine und Anmeldung auf der Website."}</Text>
-        <Btn testID="live-schedule" icon="calendar" label={lang === "en" ? "Dates & registration" : "Termine & anmelden"} onPress={() => Linking.openURL(liveTrainingURL)} />
+        <Btn testID="live-schedule" icon="calendar" label={lang === "en" ? "Dates & registration" : "Termine & anmelden"} onPress={() => Linking.openURL(liveTrainingURL(lang))} />
       </Card>
 
       <H2 a="SPORT" b="NAHRUNG" />
