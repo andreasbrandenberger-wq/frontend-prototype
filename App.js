@@ -926,6 +926,165 @@ function ChristmasMenu() {
   </Card>;
 }
 
+// Uses conservative adult estimates; no profile lookup, persistence, or network access.
+const MACRO_ACTIVITY = Object.freeze({ sedentary: 1.2, light: 1.375, moderate: 1.55, high: 1.725, veryHigh: 1.9 });
+const MACRO_EMPTY = { sex: "", age: "", height: "", weight: "", activity: "", training: "", goal: "", eligibility: "" };
+function macroNumber(value) {
+  const raw = String(value ?? "").trim();
+  return /^\d+(?:[.,]\d{1,2})?$/.test(raw) ? Number(raw.replace(",", ".")) : NaN;
+}
+function calculateMacro(form) {
+  const age = macroNumber(form.age), height = macroNumber(form.height), weight = macroNumber(form.weight);
+  if (!Number.isFinite(age) || age < 1 || !Number.isInteger(age)) return { error: "age" };
+  if (age < 18) return { error: "minor" };
+  if (age > 80) return { error: "age" };
+  if (!["female", "male"].includes(form.sex)) return { error: "sex" };
+  if (!Number.isFinite(height) || height < 120 || height > 230 || !Number.isFinite(weight) || weight < 35 || weight > 250) return { error: "body" };
+  if (!Object.prototype.hasOwnProperty.call(MACRO_ACTIVITY, form.activity)) return { error: "activity" };
+  if (!["none", "endurance", "strength"].includes(form.training)) return { error: "training" };
+  if (!["maintain", "loss", "gain"].includes(form.goal)) return { error: "goal" };
+  if (form.eligibility !== "healthy") return { error: "eligibility" };
+  const bmi = weight / (height / 100) ** 2;
+  if (bmi < 16 || bmi > 40 || (form.goal === "loss" && bmi < 18.5)) return { error: "individual" };
+  const rmr = 10 * weight + 6.25 * height - 5 * age + (form.sex === "male" ? 5 : -161);
+  const expenditure = rmr * MACRO_ACTIVITY[form.activity];
+  const adjustment = form.goal === "loss" ? -Math.min(500, 0.15 * expenditure) : form.goal === "gain" ? Math.min(500, 0.10 * expenditure) : 0;
+  // Never round a loss target below estimated resting expenditure.
+  const calories = Math.max(Math.ceil(rmr), Math.round(expenditure + adjustment));
+  if (calories < 1200 || calories > 6000) return { error: "individual" };
+  const proteinRate = form.training === "strength" || form.goal === "gain" || form.goal === "loss" ? 1.8 : form.training === "endurance" ? 1.4 : 1.0;
+  const protein = Math.round(weight * proteinRate), fat = Math.round(calories * 0.25 / 9);
+  const remaining = calories - 4 * protein - 9 * fat;
+  if (remaining < 0 || remaining / calories < 0.20) return { error: "individual" };
+  const carbs = Math.round(remaining / 4);
+  const total = 4 * protein + 9 * fat + 4 * carbs;
+  return { calories, protein, fat, carbs, total, rmr: Math.round(rmr), expenditure: Math.round(expenditure), adjustment: calories - Math.round(expenditure), factor: MACRO_ACTIVITY[form.activity], proteinRate, lowCarbs: carbs < 100, noStrength: form.goal === "gain" && form.training !== "strength" };
+}
+
+function MacroCalculator() {
+  const lang = useLanguage();
+  const en = lang === "en";
+  const tr = (de, eng) => en ? eng : de;
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(MACRO_EMPTY);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [sourceError, setSourceError] = useState(false);
+  const update = (field, value) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+    setResult(null);
+    setError("");
+  };
+  const reset = () => { setForm(MACRO_EMPTY); setResult(null); setError(""); setSourceError(false); };
+  const toggle = () => { if (open) reset(); setOpen(!open); };
+  const calculate = () => {
+    const data = calculateMacro(form);
+    setResult(data.error ? null : data);
+    setError(data.error || "");
+  };
+  const errors = {
+    age: tr("Bitte gib ein ganzzahliges Alter von 18 bis 80 Jahren an.", "Enter a whole-number age from 18 to 80 years."),
+    minor: tr("Dieser Rechner ist nur für Erwachsene ab 18. Für Kinder und Jugendliche ist eine individuelle Beratung empfohlen.", "This calculator is only for adults aged 18+. Children and teenagers need age-appropriate professional advice."),
+    sex: tr("Bitte wähle die passende Rechenvariante für die Formel.", "Select a calculation variant for the equation."),
+    body: tr("Bitte prüfe Grösse (120–230 cm) und Gewicht (35–250 kg).", "Check your height (120–230 cm) and weight (35–250 kg)."),
+    activity: tr("Bitte wähle dein Aktivitätsniveau.", "Select your activity level."),
+    training: tr("Bitte wähle deine Trainingsart.", "Select your training type."),
+    goal: tr("Bitte wähle dein Ziel.", "Select your goal."),
+    eligibility: tr("Der Rechner ist für gesunde Erwachsene bestimmt. Wenn das nicht auf dich zutrifft, lass dich individuell beraten.", "This tool is for healthy adults. If this does not apply to you, seek individual professional advice."),
+    individual: tr("Diese Kombination liegt ausserhalb des vorsichtigen Schätzbereichs. Bitte lass deinen Energie- und Nährstoffbedarf individuell beurteilen.", "This combination is outside the conservative estimate range. Seek an individual assessment of your energy and nutrient needs.")
+  };
+  const field = (key, label, example, kb) => <View style={{ marginBottom: 2 }}>
+    <Text style={s.label}>{label}</Text>
+    <TextInput testID={"macro-" + key} accessibilityLabel={label} style={s.input} placeholder={example}
+      placeholderTextColor={C.mute} keyboardType={kb} value={form[key]} maxLength={7}
+      onChangeText={value => update(key, value)} />
+  </View>;
+  const choices = (key, label, options) => <View>
+    <Text style={s.label}>{label}</Text>
+    <Chips testID={"macro-" + key} options={options} value={form[key]} onChange={value => update(key, value)} />
+  </View>;
+  const link = async url => { setSourceError(false); try { await Linking.openURL(url); } catch { setSourceError(true); } };
+  return <Card style={{ borderColor: C.lime }}>
+    <Text style={s.kicker}>{tr("ERNÄHRUNG · RECHNER", "NUTRITION · CALCULATOR")}</Text>
+    <Text style={s.title}>{tr("Makronährstoff-Rechner", "Macronutrient calculator")}</Text>
+    <Text style={[s.p, { marginBottom: 12 }]}>{tr("Schätze deinen Energiebedarf und die Verteilung von Eiweiss, Fett und Kohlenhydraten.", "Estimate your energy needs and how much protein, fat and carbohydrate this could include.")}</Text>
+    <Pressable testID="macro-toggle" accessibilityRole="button" accessibilityLabel={open ? tr("Rechner schliessen", "Close calculator") : tr("Rechner öffnen", "Open calculator")} accessibilityState={{ expanded: open }}
+      onPress={toggle} style={[s.btn, open && s.btnGhost]}>
+      <Ionicons name={open ? "chevron-up" : "calculator"} size={20} color={open ? C.lime : C.on} style={{ marginRight: 8 }} />
+      <Text style={[s.btnText, open && { color: C.ink }]}>{open ? tr("Rechner schliessen", "Close calculator") : tr("Rechner öffnen", "Open calculator")}</Text>
+    </Pressable>
+    {open && <View style={{ marginTop: 14 }}>
+      <Text style={s.small}>{tr("Nur für gesunde Erwachsene ab 18. Keine Diätvorgabe. Bei Schwangerschaft, Stillzeit, diagnostizierten Erkrankungen oder aktueller/früherer Essstörung ist eine individuelle medizinische oder ernährungsfachliche Beratung nötig.", "For healthy adults aged 18+ only. Not a diet prescription. Seek individual medical or dietetic advice if pregnant, breastfeeding, living with a diagnosed condition, or with a current or previous eating disorder.")}</Text>
+      {choices("eligibility", tr("Eignung", "Suitability"), [["healthy", tr("Gesund, erwachsen, keine Ausschlussgründe", "Healthy adult, no exclusions")], ["unsure", tr("Nein / nicht sicher", "No / not sure")]])}
+      {choices("sex", tr("Geschlecht (Formel-Variante)", "Sex (equation variant)"), [["female", tr("Weiblich", "Female")], ["male", tr("Männlich", "Male")]])}
+      {field("age", tr("Alter (Jahre)", "Age (years)"), "35", "number-pad")}
+      {field("height", tr("Grösse (cm)", "Height (cm)"), "175", "decimal-pad")}
+      {field("weight", tr("Gewicht (kg)", "Weight (kg)"), "75", "decimal-pad")}
+      {choices("activity", tr("Aktivität inklusive Training", "Activity including training"), [
+        ["sedentary", tr("Überwiegend sitzend · 1,2", "Mostly seated · 1.2")],
+        ["light", tr("Leicht aktiv · 1,375", "Lightly active · 1.375")],
+        ["moderate", tr("Mässig aktiv · 1,55", "Moderately active · 1.55")],
+        ["high", tr("Sehr aktiv · 1,725", "Very active · 1.725")],
+        ["veryHigh", tr("Extrem aktiv · 1,9", "Exceptionally active · 1.9")]
+      ])}
+      <Text style={s.small}>{tr("Berücksichtige Alltag, Beruf und Training zusammen. Training nicht doppelt einrechnen.", "Include daily movement, work and training together. Do not count exercise twice.")}</Text>
+      {choices("training", tr("Trainingsart", "Training type"), [
+        ["none", tr("Kein regelmässiges Training", "No regular training")],
+        ["endurance", tr("Ausdauertraining", "Endurance training")],
+        ["strength", tr("Krafttraining / gemischt", "Strength / mixed training")]
+      ])}
+      {choices("goal", tr("Ziel", "Goal"), [
+        ["maintain", tr("Gewicht halten", "Maintain weight")],
+        ["loss", tr("Gewicht reduzieren", "Reduce weight")],
+        ["gain", tr("Muskelaufbau", "Build muscle")]
+      ])}
+      <View style={{ height: 12 }} />
+      <Btn testID="macro-calculate" icon="calculator" label={tr("Bedarf berechnen", "Calculate needs")} onPress={calculate} />
+      <View style={{ height: 8 }} />
+      <Btn testID="macro-reset" ghost small icon="refresh" label={tr("Eingaben zurücksetzen", "Reset inputs")} onPress={reset} />
+      {!!error && <Text testID="macro-error" accessibilityRole="alert" style={[s.small, { color: RED, marginTop: 10 }]}>{errors[error]}</Text>}
+      {result && <View testID="macro-result" style={{ marginTop: 18, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 12 }}>
+        <Text style={s.kicker}>{tr("DEIN GESCHÄTZTER TAGESBEDARF", "YOUR ESTIMATED DAILY TARGET")}</Text>
+        <OriginalText testID="macro-kcal" style={[s.kcalBig, { fontSize: 38, lineHeight: 45 }]}>{result.calories} kcal</OriginalText>
+        <Text style={s.small}>{tr("Ruheumsatz", "Resting energy")} {result.rmr} kcal · {tr("Gesamtumsatz", "Total expenditure")} {result.expenditure} kcal</Text>
+        <Text style={[s.small, { marginBottom: 10 }]}>{tr("Zielanpassung", "Goal adjustment")}: {result.adjustment > 0 ? "+" : ""}{result.adjustment} kcal</Text>
+        {[
+          ["protein", tr("Eiweiss", "Protein"), result.protein, 4, C.lime],
+          ["fat", tr("Fett", "Fat"), result.fat, 9, "#ffc533"],
+          ["carbs", tr("Kohlenhydrate", "Carbohydrates"), result.carbs, 4, "#9fd4ff"]
+        ].map(([key, label, grams, rate, colour]) => <View key={key} style={{ marginBottom: 12 }}>
+          <View style={[s.row, { justifyContent: "space-between" }]}>
+            <Text style={s.p}>{label}</Text>
+            <OriginalText testID={"macro-result-" + key} style={s.macro}>{grams} g</OriginalText>
+          </View>
+          <View style={s.bar}><View style={[s.barFill, { backgroundColor: colour, width: Math.min(100, grams * rate / result.total * 100) + "%" }]} /></View>
+          <Text style={s.small}>{grams * rate} kcal · {Math.round(grams * rate / result.total * 100)}%</Text>
+        </View>)}
+        <Text style={s.small}>{tr("Makrosumme", "Macro energy total")}: {result.total} kcal. {tr("Rundungsdifferenzen möglich.", "Small rounding differences are possible.")}</Text>
+        {result.lowCarbs && <Text style={[s.small, { color: "#ffc533", marginTop: 8 }]}>{tr("Der Kohlenhydratanteil ist vergleichsweise niedrig. Bitte prüfe die Verteilung mit einer Fachperson.", "The carbohydrate amount is relatively low. Review your distribution with a nutrition professional.")}</Text>}
+        {result.noStrength && <Text style={[s.small, { color: "#ffc533", marginTop: 8 }]}>{tr("Mehr Energie allein baut nicht automatisch Muskeln auf. Krafttraining und Erholung sind wichtig.", "Extra energy alone does not automatically build muscle. Resistance training and recovery matter.")}</Text>}
+        <Text style={[s.small, { marginTop: 8 }]}>{tr("Das sind Schätzwerte. Sie werden nicht automatisch ins Ernährungstagebuch übernommen.", "These are estimates. They are not automatically copied to your food diary.")}</Text>
+      </View>}
+      <Text style={[s.title, { marginTop: 18 }]}>{tr("So wird gerechnet", "How it is calculated")}</Text>
+      <Text style={s.small}>{tr("Ruheumsatz nach Mifflin-St Jeor: 10 × kg + 6,25 × cm − 5 × Alter; bei männlicher Variante +5, bei weiblicher −161 kcal. Gesamtumsatz = Ruheumsatz × geschätzter Aktivitätsfaktor.", "Mifflin-St Jeor resting energy: 10 × kg + 6.25 × cm − 5 × age; add 5 for the male variant or subtract 161 for the female variant. Total expenditure = resting energy × estimated activity factor.")}</Text>
+      <Text style={[s.small, { marginTop: 7 }]}>{tr("Das Ziel bleibt bei Gewichtserhalt gleich. Bei Gewichtsreduktion 15% weniger, maximal 500 kcal und nicht unter Ruheumsatz; bei Muskelaufbau 10% mehr, maximal 500 kcal.", "Maintenance uses total expenditure. Weight reduction uses 15% less, capped at 500 kcal and not below resting energy; muscle gain uses 10% more, capped at 500 kcal.")}</Text>
+      <Text style={[s.small, { marginTop: 7 }]}>{tr("Eiweiss: 1,0 g/kg ohne Training, 1,4 g/kg bei Ausdauer, 1,8 g/kg für Krafttraining oder Gewichts-/Muskelziel. Fett: ca. 25% der Zielenergie (9 kcal/g). Kohlenhydrate: verbleibende kcal ÷ 4. Eiweiss liefert ebenfalls 4 kcal/g.", "Protein: 1.0 g/kg without regular training, 1.4 g/kg for endurance, 1.8 g/kg for strength training or a weight-reduction/muscle-gain goal. Fat: about 25% of target energy (9 kcal/g). Carbohydrate: remaining calories ÷ 4. Protein also provides 4 kcal/g.")}</Text>
+      <Text style={[s.small, { marginTop: 7 }]}>{tr("Zur Einordnung: EFSA nennt 0,83 g Eiweiss/kg als Referenzzufuhr für gesunde Erwachsene und 20–35% Energie aus Fett. ISSN nennt 1,4–2,0 g Eiweiss/kg für die meisten regelmässig Trainierenden. Dieser Rechner verwendet bewusst einfache Startwerte in diesen Bereichen.", "For context: EFSA gives a protein reference intake of 0.83 g/kg for healthy adults and a fat range of 20–35% of energy. ISSN gives 1.4–2.0 g protein/kg for most people who exercise regularly. This calculator uses simple starting estimates within these ranges.")}</Text>
+      <Text style={[s.small, { marginTop: 7 }]}>{tr("Die Ergebnisse ersetzen keine persönliche Ernährungsberatung. Alle Eingaben bleiben nur in diesem Rechner und werden nicht gespeichert oder übertragen. Beim Schliessen werden sie gelöscht.", "Estimates are not a substitute for individual nutrition advice. Your inputs stay in this calculator only and are not stored or transmitted. Closing the calculator clears them.")}</Text>
+      <Text style={[s.title, { marginTop: 14 }]}>{tr("Quellen", "Sources")}</Text>
+      {[
+        ["Mifflin-St Jeor (1990)", "https://pubmed.ncbi.nlm.nih.gov/2305711/"],
+        [tr("EFSA · Eiweiss", "EFSA · Protein"), "https://www.efsa.europa.eu/en/press/news/120209"],
+        [tr("EFSA · Fett und Kohlenhydrate", "EFSA · Fat and carbohydrates"), "https://www.efsa.europa.eu/en/press/news/nda100326"],
+        [tr("ISSN · Eiweiss und Sport", "ISSN · Protein and exercise"), "https://pubmed.ncbi.nlm.nih.gov/28642676/"]
+      ].map(([label, url]) => <Pressable key={url} accessibilityRole="link" accessibilityLabel={label} onPress={() => link(url)} style={{ paddingVertical: 9 }}>
+        <Text style={[s.p, { color: C.lime, textDecorationLine: "underline" }]}>{label}</Text>
+      </Pressable>)}
+      {sourceError && <Text style={[s.small, { color: RED }]}>{tr("Der Link konnte nicht geöffnet werden.", "The link could not be opened.")}</Text>}
+    </View>}
+  </Card>;
+}
+
 function Essen({ session, profile, reloadProfile }) {
   const uid = session ? session.user.id : null;
   const [day, setDay] = useState(() => new Date());
@@ -995,6 +1154,7 @@ function Essen({ session, profile, reloadProfile }) {
     <>
       <H2 a="DEIN" b="ESSEN" />
       <ChristmasMenu />
+      <MacroCalculator />
       <MealPlan recipes={BREAKFASTS} images={BREAKFAST_IMAGES} id="fruehstueck" title="Dein Frühstücksplan für 7 Tage" description="Abwechslungsreiche Frühstücksideen mit Eiweiss, Gemüse, Früchten und Vollkornprodukten." openLabel="Frühstücksplan öffnen" closeLabel="Frühstücksplan schliessen" />
       <MealPlan recipes={LUNCHES} images={LUNCH_IMAGES} id="mittag" title="Dein Mittagessen für 7 Tage" description="Bunte, alltagstaugliche Mahlzeiten mit Gemüse, Vollkorn und abwechslungsreichen Eiweissquellen." openLabel="Mittagsplan öffnen" closeLabel="Mittagsplan schliessen" sources />
       <MealPlan recipes={DINNERS} images={DINNER_IMAGES} id="abend" title="Dein Abendessen für 7 Tage" description="Wärmende, unkomplizierte Gerichte mit Gemüse, sättigenden Beilagen und verschiedenen Eiweissquellen." openLabel="Abendplan öffnen" closeLabel="Abendplan schliessen" sources />
