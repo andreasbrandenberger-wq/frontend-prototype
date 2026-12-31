@@ -10,6 +10,7 @@ import { LUNCHES, DINNERS } from "./meal-plans";
 import { GYM_GROUPS } from "./gym-exercises";
 import { supabase } from "./supabase";
 import {FoodCapture,NutritionInsights} from "./NutritionExtras";
+import TrainingStudio from "./TrainingStudio";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
@@ -684,7 +685,8 @@ function GymExerciseLibrary() {
   );
 }
 
-function Plaene() {
+function Plaene({scope}) {
+  const lang=useLanguage();
   const [category, setCategory] = useState(null);
   const chosen = PLAN_CATEGORIES.find(item => item.id === category);
   const visiblePlans = chosen ? PLANS.filter(p => chosen.existing.includes(p.title)) : [];
@@ -692,6 +694,7 @@ function Plaene() {
   return (
     <>
       <H2 a="GRATIS" b="PLÄNE" />
+      <TrainingStudio key={scope} lang={lang} scope={scope}/>
       <Text style={[s.small, { marginBottom: 14 }]}>Wähle deinen Trainingsbereich und starte in deinem eigenen Tempo.</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 8 }}>
         {PLAN_CATEGORIES.map(item => (
@@ -2014,7 +2017,7 @@ export default function App() {
       <ScrollView key={tab} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {tab === "start" && <Start go={setTab} />}
         {tab === "artikel" && <Artikel trainer={!!(profile && profile.role === "trainer")} />}
-        {tab === "plaene" && <Plaene />}
+        {tab === "plaene" && <Plaene scope={uid||"guest"} />}
         {tab === "essen" && <Essen session={session} profile={profile} reloadProfile={loadProfile} />}
         {tab === "buchen" && <Booking />}
         {tab === "konto" && <Konto session={session} profile={profile} />}

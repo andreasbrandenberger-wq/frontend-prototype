@@ -1,0 +1,11 @@
+# Free PA Performance training studio (DE/EN)
+
+From Start → Gratis-Pläne, or the existing Plans tab, select **Workout planner**, **Progress & records**, or **Boxing timer**. Existing training plans, the gym exercise library and all nutrition tools remain available.
+
+* Workout planner: individually named strength, fitness, boxing and kickboxing sessions; use a library suggestion or enter your own exercise; set sets/rounds and repetitions, seconds or minutes; reorder, edit, delete and save up to 50 plans of 30 exercises.
+* Progress journal: log a completed set, date, reps and optional kg. Edit or delete records; independent personal maximum logged weights and repetitions; chronological weight and repetition bars per exercise, paginated 14 records at a time (up to 2,000 logged sets). Records are descriptive, not an instruction to test maximum strength or increase load.
+* Round timer: configurable 1–30 rounds, 5–1,200 seconds work and 0–600 seconds rest; start, pause, resume and reset; clear visual phase/time; optional simple generated Web Audio sine beeps for start, rest, new round and finish. No music or external audio files. Native bundle provides visual timer and vibration, not native audio. Browser sound requires a user gesture and device volume, and browser/background/screen-lock restrictions can prevent tones. Leaving the Plans tab stops the timer. Timer uses absolute phase deadlines to avoid accumulating delayed tick drift; after resume it computes current phase rather than playing all missed tones.
+
+New plans and logs reside in AsyncStorage on the device, scoped to the guest or signed-in profile; no server sync, no external analytics, no fees. The user can delete individual records and all local training records. Existing account/diary synchronization remains unchanged. No real user records were created during testing.
+
+Verification: `npm test` tests nutrition and training logic; `npm run export:web` bundles web and prepares previous OCR assets; `npx expo export --platform ios` verifies native bundling, not hardware sound or an App Store install. Mobile-width local browser tests cover the main user entry point, plan and set create/edit/persist, records, both languages, the round timer, Web Audio oscillator creation at each phase, deletion and prior app sections. Physical-device audio and background playback are not verified.
