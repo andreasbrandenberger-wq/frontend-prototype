@@ -11,6 +11,7 @@ import { GYM_GROUPS } from "./gym-exercises";
 import { supabase } from "./supabase";
 import {FoodCapture,NutritionInsights} from "./NutritionExtras";
 import TrainingStudio from "./TrainingStudio";
+import {RecipePlanner,MobilityTools} from "./WellnessStudio";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
@@ -695,6 +696,7 @@ function Plaene({scope}) {
     <>
       <H2 a="GRATIS" b="PLÄNE" />
       <TrainingStudio key={scope} lang={lang} scope={scope}/>
+      <MobilityTools key={"mobility-"+scope} lang={lang} scope={scope}/>
       <Text style={[s.small, { marginBottom: 14 }]}>Wähle deinen Trainingsbereich und starte in deinem eigenen Tempo.</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 8 }}>
         {PLAN_CATEGORIES.map(item => (
@@ -1411,6 +1413,7 @@ function Essen({ session, profile, reloadProfile }) {
       <Text style={s.title}>{tr("Ernährungstagebuch","Food diary")}</Text>
       <Text style={s.small}>{tr("Mahlzeiten, Makros, Wasser und Bewegung an einem Ort. Einfach eintragen, ohne Pflichtziele.","Meals, macros, water and activity in one place. Log at your own pace, without mandatory targets.")}</Text>
     </Card>
+    <RecipePlanner key={"recipe-"+scope} lang={lang} scope={scope}/>
     <View style={s.dayRow}>
       <Pressable testID="essen-zurueck" accessibilityRole="button" accessibilityLabel={tr("Vorheriger Tag","Previous day")} onPress={()=>shift(-1)} style={s.dayBtn}><Ionicons name="chevron-back" size={22} color={C.lime}/></Pressable>
       <OriginalText testID="essen-tag" style={s.dayText}>{isToday?tr("Heute","Today"):dk.split("-").reverse().join(".")}</OriginalText>
