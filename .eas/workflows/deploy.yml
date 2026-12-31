@@ -7,3 +7,7 @@ jobs:
     environment: production
     params:
       prod: true
+    hooks:
+      after_install_node_modules:
+        - name: Prepare local OCR assets
+          run: npm run prepare:ocr
