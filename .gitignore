@@ -191,3 +191,8 @@ yarn-error.*
 
 # local logs
 *.log
+
+# OCR worker/model assets generated from locked dependencies by prepare-ocr.mjs
+/public/ocr/*.traineddata.gz
+/public/ocr/*.wasm.js
+/public/ocr/worker.min.js

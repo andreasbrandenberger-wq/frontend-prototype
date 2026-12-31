@@ -9,6 +9,7 @@ import { ARTICLES, PLANS, OFFERS, GROUPS } from "./data";
 import { LUNCHES, DINNERS } from "./meal-plans";
 import { GYM_GROUPS } from "./gym-exercises";
 import { supabase } from "./supabase";
+import {FoodCapture,NutritionInsights} from "./NutritionExtras";
 
 const C = { bg: "#0a0b09", card: "#14160f", ink: "#f4f6ee", mute: "#a2a894", line: "#2a2e22", lime: "#c8f52c", on: "#0a0b09" };
 const whatsapp = lang => "https://wa.me/41763388153?text=" + encodeURIComponent(translate("Hallo Andy, ich interessiere mich für dein Online-Training.", lang));
@@ -1194,6 +1195,7 @@ function Essen({ session, profile, reloadProfile }) {
   const [barcodeBusy, setBarcodeBusy] = useState(false);
   const [barcodeSource, setBarcodeSource] = useState("");
   const [recent, setRecent] = useState([]);
+  const [editing,setEditing]=useState(null);
   const dk = dayKey(day), localKey = "food:"+dk, extraKey = "pa-diary-v1:"+scope+":"+dk;
   const token = scope+":"+dk;
   const current = useRef(token);
@@ -1216,7 +1218,7 @@ function Essen({ session, profile, reloadProfile }) {
   useEffect(()=>{
     let on=true;
     setLoaded(""); setItems([]); setExtra(DIARY_EMPTY_DAY); setErr(""); setBusy(false);
-    setWeek(null); setWeekLoading(false); setF(diaryBlank()); setBarcodeSource(""); setBarcode(""); setBarcodeBusy(false);
+    setWeek(null); setWeekLoading(false); setF(diaryBlank()); setEditing(null); setBarcodeSource(""); setBarcode(""); setBarcodeBusy(false);
     setWaterInput(""); setActivityName(""); setActivityMinutes("");
     Promise.all([fetchDay(dk), AsyncStorage.getItem(extraKey)]).then(([entries,data])=>{
       if(on) {setItems(entries);setExtra(diaryDay(data));setLoaded(token);}
@@ -1289,14 +1291,17 @@ function Essen({ session, profile, reloadProfile }) {
     setBusy(true);setErr("");
     let entry;
     try {
-      if(uid){
+      if(editing){
+        if(uid){const {data:row,error}=await supabase.from("food_entries").update({name:data.name,kcal:data.kcal,protein:data.p,carbs:data.c,fat:data.f}).eq("id",editing).eq("user_id",uid).select("id,name,kcal,protein,carbs,fat").single();if(error)throw error;entry=fromRow(row);}
+        else {entry={id:editing,...data};await AsyncStorage.setItem(localKey,JSON.stringify(items.map(x=>x.id===editing?entry:x)));}
+      }else if(uid){
         const {data:row,error}=await supabase.from("food_entries").insert({day:dk,name:data.name,kcal:data.kcal,protein:data.p,carbs:data.c,fat:data.f}).select("id,name,kcal,protein,carbs,fat").single();
         if(error)throw error; entry=fromRow(row);
       } else {
         entry={id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),...data};
         await AsyncStorage.setItem(localKey,JSON.stringify([...items,entry]));
       }
-      if(still(token)){setItems([...items,entry]);setF({...diaryBlank(),meal:f.meal});setBarcodeSource("");setWeek(null);}
+      if(still(token)){setItems(editing?items.map(x=>x.id===editing?entry:x):[...items,entry]);setF({...diaryBlank(),meal:f.meal});setEditing(null);setBarcodeSource("");setWeek(null);}
       // Extra classification is local only. A failed extras write never duplicates the saved food.
       try {await saveExtra({...extra,meals:{...extra.meals,[entry.id]:f.meal}});}
       catch {if(still(token))fail("Mahlzeit gespeichert; die Kategorie konnte nicht gespeichert werden.","Food saved; its meal category could not be saved.");}
@@ -1314,7 +1319,7 @@ function Essen({ session, profile, reloadProfile }) {
     try{
       if(uid){const {error}=await supabase.from("food_entries").delete().eq("id",x.id).eq("user_id",uid);if(error)throw error;}
       else await AsyncStorage.setItem(localKey,JSON.stringify(items.filter(y=>y.id!==x.id)));
-      if(still(token)){setItems(items.filter(y=>y.id!==x.id));setWeek(null);}
+      if(still(token)){setItems(items.filter(y=>y.id!==x.id));if(editing===x.id){setEditing(null);setF(diaryBlank());}setWeek(null);}
       const meals={...extra.meals};delete meals[x.id];
       try{await saveExtra({...extra,meals});}catch{}
     }catch{if(still(token))fail("Eintrag nicht gelöscht.","Entry could not be removed.");}
@@ -1436,18 +1441,20 @@ function Essen({ session, profile, reloadProfile }) {
         <Pressable accessibilityRole="link" onPress={()=>Linking.openURL("https://world.openfoodfacts.org/terms-of-use").catch(()=>{})}><Text style={[s.small,{color:C.lime,textDecorationLine:"underline"}]}>Open Food Facts · ODbL</Text></Pressable>
         {barcodeSource&&<Text style={[s.small,{marginTop:6}]}>{tr("Gefunden: Werte pro 100 g/ml; passe deine Menge an.","Found: values per 100 g/ml; adjust your amount.")}</Text>}
         {recent.length>0&&<><Text style={s.label}>{tr("Zuletzt manuell eingetragen","Recently entered manually")}</Text><View style={s.chips}>{recent.map((r,i)=><Pressable accessibilityRole="button" key={i} testID={"essen-recent-"+i} style={s.chip} onPress={()=>{if(ready){setF(prev=>({...prev,...Object.fromEntries(["name","kcal","p","c","f"].map(k=>[k,String(r[k])])),mode:"portion",portion:"100"}));setBarcodeSource("");}}}><OriginalText style={s.chipText}>{r.name}</OriginalText></Pressable>)}</View><Btn small ghost testID="essen-recent-clear" label={tr("Liste leeren","Clear recent list")} onPress={async()=>{if(!ready)return;try{await AsyncStorage.setItem("pa-diary-recent:"+scope,"[]");if(still(token))setRecent([]);}catch{if(still(token))fail("Liste konnte nicht geleert werden.","List could not be cleared.");}}}/></>}
+        <FoodCapture key={token} lang={lang} scope={scope} ready={ready} preview={preview} onBarcode={code=>{if(ready)setBarcode(code);}} onFill={values=>{if(ready){setF(prev=>({...prev,...values}));setBarcodeSource("");}}}/>
+        {editing&&<View style={{marginVertical:8}}><Text style={s.small}>{tr("Eintrag bearbeiten","Editing entry")}</Text><Btn small ghost testID="essen-edit-cancel" label={tr("Bearbeiten abbrechen","Cancel editing")} onPress={()=>{setEditing(null);setF(diaryBlank());setBarcodeSource("");}}/></View>}
         {field("name",tr("Lebensmittel oder Gericht","Food or dish"),tr("z. B. Haferflocken","e.g. oats"))}
         <Chips testID="essen-basis" options={[["portion",tr("Werte für ganze Portion","Values for whole serving")],["100",tr("Werte pro 100 g/ml","Values per 100 g/ml")]]} value={f.mode} onChange={v=>setField("mode",v)}/>
         {f.mode==="100"&&field("portion",tr("Gegessene Menge (g/ml)","Amount eaten (g/ml)"),"100","decimal-pad")}
         <View style={[s.row,{gap:8,alignItems:"flex-start"}]}>{field("kcal","kcal","350","decimal-pad")}{field("p",tr("Eiweiss g","Protein g"),"0","decimal-pad")}</View>
         <View style={[s.row,{gap:8,alignItems:"flex-start"}]}>{field("c",tr("Kohlenhydr. g","Carbs g"),"0","decimal-pad")}{field("f",tr("Fett g","Fat g"),"0","decimal-pad")}</View>
         {preview&&<OriginalText testID="essen-portion-preview" style={[s.small,{marginTop:8}]}>{Math.round(preview.kcal)} kcal · {tr("E","P")} {preview.p} g · {tr("KH","C")} {preview.c} g · {tr("F","F")} {preview.f} g</OriginalText>}
-        {manualError}<View style={{height:12}}/><Btn testID="essen-speichern" icon="add-circle" label={busy?tr("Speichert…","Saving…"):tr("Hinzufügen","Add")} onPress={add}/>
+        {manualError}<View style={{height:12}}/><Btn testID="essen-speichern" icon="add-circle" label={busy?tr("Speichert…","Saving…"):editing?tr("Änderungen speichern","Save changes"):tr("Hinzufügen","Add")} onPress={add}/>
       </Card>
       {DIARY_MEALS.map(meal=>{
         const rows=displayItems.filter(x=>(DIARY_MEALS.includes(extra.meals[x.id])?extra.meals[x.id]:"other")===meal);
         return rows.length>0?<Card key={meal}><View style={[s.row,{justifyContent:"space-between"}]}><Text style={s.title}>{mealLabels[meal]}</Text><OriginalText style={s.macro}>{Math.round(diarySum(rows,"kcal"))} kcal</OriginalText></View>
-          {rows.map(x=><View key={x.id} style={s.listRow}><View style={{flex:1,paddingRight:8}}><OriginalText style={s.title}>{x.name}</OriginalText><OriginalText style={s.small}>{Math.round(x.kcal)} kcal · {tr("E","P")} {x.p} g · {tr("KH","C")} {x.c} g · F {x.f} g</OriginalText></View><Pressable testID={"essen-loeschen-"+x.id} accessibilityRole="button" accessibilityLabel={tr("Eintrag löschen: ","Delete entry: ")+x.name} onPress={()=>remove(x)} style={s.dayBtn}><Ionicons name="trash" size={20} color={C.mute}/></Pressable></View>)}
+          {rows.map(x=><View key={x.id} style={s.listRow}><View style={{flex:1,paddingRight:8}}><OriginalText style={s.title}>{x.name}</OriginalText><OriginalText style={s.small}>{Math.round(x.kcal)} kcal · {tr("E","P")} {x.p} g · {tr("KH","C")} {x.c} g · F {x.f} g</OriginalText></View><Pressable testID={"essen-edit-"+x.id} accessibilityRole="button" accessibilityLabel={tr("Eintrag bearbeiten: ","Edit entry: ")+x.name} onPress={()=>{if(ready){setEditing(x.id);setF({...diaryBlank(),name:x.name,kcal:String(x.kcal),p:String(x.p),c:String(x.c),f:String(x.f),meal});setBarcodeSource("");if(Platform.OS==="web"&&typeof document!=="undefined")setTimeout(()=>document.querySelector('[data-testid="essen-name"]')?.focus(),0);}}} style={s.dayBtn}><Ionicons name="create-outline" size={20} color={C.lime}/></Pressable><Pressable testID={"essen-loeschen-"+x.id} accessibilityRole="button" accessibilityLabel={tr("Eintrag löschen: ","Delete entry: ")+x.name} onPress={()=>remove(x)} style={s.dayBtn}><Ionicons name="trash" size={20} color={C.mute}/></Pressable></View>)}
         </Card>:null;
       })}
       {displayItems.length===0&&<Text style={[s.small,{marginBottom:12}]}>{tr("Noch keine Mahlzeiten für diesen Tag.","No meals logged for this day.")}</Text>}
@@ -1466,7 +1473,8 @@ function Essen({ session, profile, reloadProfile }) {
         {extra.activities.map(a=><View key={a.id} style={s.listRow}><View style={{flex:1}}><OriginalText style={s.title}>{a.name}</OriginalText><OriginalText style={s.small}>{a.minutes} min</OriginalText></View><Pressable accessibilityRole="button" accessibilityLabel={tr("Aktivität entfernen: ","Remove activity: ")+a.name} onPress={()=>removeActivity(a.id)} style={s.dayBtn}><Ionicons name="trash" size={20} color={C.mute}/></Pressable></View>)}
         <Text style={[s.small,{marginTop:8}]}>{tr("Bewegungsminuten werden bewusst nicht von den gegessenen Kalorien abgezogen.","Activity minutes are deliberately not subtracted from food calories.")}</Text>
       </Card>
-      <MealBreakTimer key={scope} scope={scope}/>
+      <NutritionInsights key={"insights-"+scope} lang={lang} scope={scope} date={dk} entries={displayItems.length} water={extra.water} minutes={diarySum(extra.activities,"minutes")} total={total} macros={{p:diarySum(displayItems,"p"),c:diarySum(displayItems,"c"),f:diarySum(displayItems,"f")}}/>
+      <MealBreakTimer key={"timer-"+scope} scope={scope}/>
       <Card>
         <Text style={s.title}>{tr("7-Tage-Verlauf","7-day history")}</Text>
         <Text style={s.small}>{tr("Die letzten sieben Tage bis zum ausgewählten Datum.","The last seven days up to the selected date.")}</Text><View style={{height:8}}/>
@@ -1890,7 +1898,7 @@ function Datenschutz() {
       <Text style={s.title}>Datenschutz</Text>
       <Text style={s.small}>Wenn du ein Konto anlegst, speichern wir deinen Namen, deine E-Mail-Adresse, dein Tagesziel und deine Essens-Einträge. Die Daten liegen bei unserem Dienstleister Supabase auf Servern in Zürich.</Text>
       <Text style={[s.small, { marginTop: 8 }]}>Sehen können sie nur du und Andy Brandenberger als dein Trainer. Wir geben sie nicht weiter und nutzen sie nicht für Werbung. Deine Einträge kannst du jederzeit selbst löschen.</Text>
-      <Text style={[s.small, { marginTop: 8 }]}>{en?"The optional barcode lookup sends only the product barcode to Open Food Facts; it does not send your account or diary. Meal categories, water, activity, personal macro targets, recent manually entered foods and the meal-break timer stay on this device. You can clear these data through your device's app/browser storage settings.":"Die freiwillige Barcode-Suche übermittelt nur die Produktnummer an Open Food Facts, keine Konto- oder Tagebuchdaten. Mahlzeitkategorien, Wasser, Aktivität, Makroziele, zuletzt manuell erfasste Lebensmittel und Essenspausen-Timer bleiben auf diesem Gerät. Du kannst diese Daten in den App-/Browser-Speichereinstellungen deines Geräts löschen."}</Text>
+      <Text style={[s.small, { marginTop: 8 }]}>{en?"The optional barcode lookup sends only the product barcode to Open Food Facts; it does not send your account or diary. Meal categories, water, activity, personal macro targets, recent manually entered foods and the meal-break timer stay on this device. Food database searches, local image previews, custom meal templates, steps, weight records and dietary preferences also stay on this device. The app does not upload capture images or voice recordings. You can clear these data through your device's app/browser storage settings.":"Die freiwillige Barcode-Suche übermittelt nur die Produktnummer an Open Food Facts, keine Konto- oder Tagebuchdaten. Mahlzeitkategorien, Wasser, Aktivität, Makroziele, zuletzt manuell erfasste Lebensmittel und Essenspausen-Timer bleiben auf diesem Gerät. Lebensmittelsuche, lokale Bildvorschau, eigene Mahlzeitvorlagen, Schritte, Gewicht und Ernährungsvorlieben bleiben ebenfalls auf diesem Gerät. Die App lädt keine Fotos oder Sprachaufzeichnungen hoch. Du kannst diese Daten in den App-/Browser-Speichereinstellungen deines Geräts löschen."}</Text>
       <Text style={[s.small, { marginTop: 8 }]}>Für die Löschung deines Kontos oder eine Auskunft schreib an info@prime-athlete.ch. Verantwortlich: Andreas Brandenberger, Prime Athlete Performance.</Text>
       <View style={{ height: 12 }} />
       <Btn testID="datenschutz-link" small ghost icon="document-text" label="Datenschutzerklärung" onPress={() => Linking.openURL("https://paperformance.ch/policies/privacy-policy")} />
@@ -1973,7 +1981,7 @@ export default function App() {
   useEffect(() => { AsyncStorage.getItem("pa-language").then(v => { if(v === "en" || v === "de") setLang(v); }).catch(() => {}); }, []);
   useEffect(() => { if(typeof document !== "undefined") document.documentElement.lang = lang; },[lang]);
   const changeLanguage = v => { setLang(v); AsyncStorage.setItem("pa-language", v).catch(() => {}); };
-  const [tab, setTab] = useState("start");
+  const [tab, setTab] = useState(()=>Platform.OS==="web"&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("tab")==="essen"?"essen":"start");
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const uid = session ? session.user.id : null;

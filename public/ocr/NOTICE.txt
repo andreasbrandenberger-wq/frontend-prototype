@@ -1,0 +1,5 @@
+PA Performance bundles the following unmodified third-party assets for local-only OCR:
+- Tesseract.js 6.0.1 worker (https://github.com/naptha/tesseract.js), Apache 2.0
+- Tesseract.js-core 6.x LSTM WebAssembly JS distribution (https://github.com/naptha/tesseract.js-core), Apache 2.0
+- Tesseract German and English best integer language data, repackaged by @tesseract.js-data/deu & eng 1.0.0 (https://github.com/naptha/tesseract.js-data; original trained data https://github.com/tesseract-ocr/tessdata_best), Apache 2.0
+See LICENSE.txt and upstream projects for attribution and license details. No warranties.
